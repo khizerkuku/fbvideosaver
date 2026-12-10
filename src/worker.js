@@ -90,6 +90,7 @@ function unescapeJsonString(value) {
 function resolveCandidates(html) {
   const candidates = { hd: [], sd: [], auto: [] };
   let title = "Facebook video";
+  let thumbnailUrl;
   const add = (bucket, value) => {
     if (!value) return;
     let url;
@@ -108,6 +109,9 @@ function resolveCandidates(html) {
     const attrs = parseAttributes(rawTag[0]);
     const key = (attrs.property || attrs.name || "").toLowerCase();
     if (key === "og:title" && attrs.content) title = attrs.content.slice(0, 180);
+    if (!thumbnailUrl && ["og:image", "og:image:secure_url", "og:image:url"].includes(key) && attrs.content) {
+      thumbnailUrl = validUrl(attrs.content, MEDIA_HOSTS)?.href;
+    }
     if (["og:video", "og:video:url", "og:video:secure_url"].includes(key)) add("auto", attrs.content);
   }
 
@@ -117,7 +121,7 @@ function resolveCandidates(html) {
     const quality = field.includes("hd") || field === "hd_src" ? "hd" : field.includes("sd") || field === "sd_src" ? "sd" : "auto";
     add(quality, unescapeJsonString(match[2]));
   }
-  return { title, candidates };
+  return { title, thumbnailUrl, candidates };
 }
 
 async function resolveVideo(request) {
@@ -142,7 +146,7 @@ async function resolveVideo(request) {
       return json({ error: "Facebook did not provide a public video page. Check that the video is public and still available." }, 422);
     }
     const html = await readLimited(response, PAGE_LIMIT);
-    const { title, candidates } = resolveCandidates(html);
+    const { title, thumbnailUrl, candidates } = resolveCandidates(html);
     const hd = candidates.hd[0];
     const sd = candidates.sd[0];
     const automatic = candidates.auto[0];
@@ -155,7 +159,7 @@ async function resolveVideo(request) {
     const downloadUrl = new URL("/api/download", request.url);
     downloadUrl.searchParams.set("media", chosen[0]);
     downloadUrl.searchParams.set("quality", chosen[1].toLowerCase());
-    return json({ title, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
+    return json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Could not reach Facebook right now." }, 502);
   }

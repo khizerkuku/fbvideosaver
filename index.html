@@ -61,6 +61,7 @@
     .result{display:none;max-width:760px;text-align:left;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--deep)}
     .result p{margin:0 0 12px}
     .download-link{display:inline-block;padding:12px 18px;font-size:14px}
+    .video-thumbnail{display:block;max-width:min(100%,360px);max-height:240px;border-radius:9px;margin-bottom:12px;object-fit:contain}
     .result.show{display:block}
     .result.error{color:#a63b30;border-color:#f0d4d0}
     .trust{margin:28px auto 0;display:flex;justify-content:center;gap:25px;flex-wrap:wrap;color:var(--muted);font-size:12px}
@@ -373,6 +374,15 @@
         download.textContent = 'Download video ↓';
         download.setAttribute('aria-label', `Download video in ${data.quality} quality`);
         preview.replaceChildren(message, download);
+        if (data.thumbnailUrl) {
+          const thumbnail = document.createElement('img');
+          thumbnail.className = 'video-thumbnail';
+          thumbnail.alt = 'Video thumbnail';
+          thumbnail.referrerPolicy = 'no-referrer';
+          thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
+          thumbnail.src = data.thumbnailUrl;
+          preview.prepend(thumbnail);
+        }
         preview.classList.add('show');
       } catch (error) {
         result.textContent = error instanceof Error ? error.message : 'Could not reach the download service. Please try again.';
