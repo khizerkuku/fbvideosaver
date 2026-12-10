@@ -3,6 +3,9 @@
   "name": "fbvideosaver",
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-05",
+  "build": {
+    "command": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist', {recursive:true}); fs.cpSync('guide-images', 'dist/guide-images', {recursive:true})\""
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

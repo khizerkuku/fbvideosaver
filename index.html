@@ -62,6 +62,12 @@
     .result{display:none;max-width:760px;text-align:left;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--deep)}
     .result p{margin:0 0 12px}
     .download-link{display:inline-block;padding:12px 18px;font-size:14px}
+    .guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
+    .guide-card h3{margin-top:0}
+    .guide-card li{margin-bottom:10px;line-height:1.55}
+    .guide-card figure{margin:20px 0 0}
+    .guide-card img{display:block;width:100%;max-width:320px;height:auto;margin:auto;border:1px solid var(--line);border-radius:12px}
+    .guide-card figcaption{margin-top:8px;text-align:center;color:var(--muted);font-size:12px}
     .video-thumbnail{display:block;max-width:min(100%,360px);max-height:240px;border-radius:9px;margin-bottom:12px;object-fit:contain}
     .result.show{display:block}
     .result.error{color:#a63b30;border-color:#f0d4d0}
@@ -124,7 +130,7 @@
       <span>FB Video Saver</span>
     </a>
     <nav class="navlinks" aria-label="Primary navigation">
-      <a href="#how">How it works</a>
+      <a href="#mobile-guide">Mobile guide</a>
       <a href="#faq">FAQ</a>
       <button class="themebtn" id="themeToggle" type="button" aria-label="Switch to dark theme">☾ Dark</button>
       <a class="navpill" href="#downloader">Free tool <span aria-hidden="true">↗</span></a>
@@ -192,7 +198,43 @@
       </div>
     </section>
 
-    <section class="section" id="faq">
+    <section class="section" id="mobile-guide">
+      <div class="wrap">
+        <div class="sectionhead">
+          <h2>How to download Facebook videos on your phone</h2>
+          <p>Use these steps for public videos and Reels you own or have permission to save.</p>
+        </div>
+        <div class="guide-grid">
+          <article class="card guide-card">
+            <h3>iPhone (Safari)</h3>
+            <ol>
+              <li>Open the video or Reel in Facebook. Tap <b>Share</b>, then <b>Copy link</b>.</li>
+              <li>Open <a href="#downloader">FB Video Saver</a> in Safari. Paste the link, choose a quality, and tap <b>Get video</b>.</li>
+              <li>Tap <b>Download video</b> and confirm if Safari prompts you. Find the MP4 in Safari’s Downloads list or in <b>Files → Browse → Downloads</b>.</li>
+            </ol>
+            <figure>
+              <img src="/guide-images/iphone.png" width="500" height="810" loading="lazy" alt="Mobile FB Video Saver form with a Facebook video link entered and the Get video button visible">
+              <figcaption>Example of a pasted link before you tap Get video.</figcaption>
+            </figure>
+          </article>
+          <article class="card guide-card">
+            <h3>Android (Chrome)</h3>
+            <ol>
+              <li>Open the video or Reel in Facebook. Tap <b>Share</b>, then <b>Copy link</b>.</li>
+              <li>Open <a href="#downloader">FB Video Saver</a> in Chrome. Paste the link, choose a quality, and tap <b>Get video</b>.</li>
+              <li>Tap <b>Download video</b>. In Chrome, open <b>More (⋮) → Downloads</b> to find the MP4. You can also look in your phone’s Downloads folder.</li>
+            </ol>
+            <figure>
+              <img src="/guide-images/android.png" width="500" height="810" loading="lazy" alt="Mobile FB Video Saver result with the available quality and the Download video button">
+              <figcaption>Example of a result with a Download video button.</figcaption>
+            </figure>
+          </article>
+        </div>
+        <p class="hint">If no download button appears, check that your link opens the specific video and that the video is public. Some public videos do not provide a downloadable stream.</p>
+      </div>
+    </section>
+
+    <section class="section white" id="faq">
       <div class="wrap">
         <div class="sectionhead">
           <span class="kicker">Need a hand?</span>
