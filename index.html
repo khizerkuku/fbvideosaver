@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5fafb">
   <title>FB Video Saver — Facebook Video Downloader</title>
-  <meta name="description" content="Paste a public Facebook video, Reel, or fb.watch link to validate it and get started on mobile or desktop. Free, fast, and no sign-up required.">
+  <meta name="description" content="Paste a public Facebook video, Reel, or fb.watch link to find an available video download. Free, fast, and no sign-up required.">
   <link rel="canonical" href="https://fbvideosaver.khizerkuku.workers.dev/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="FB Video Saver — Facebook Video Downloader">
@@ -59,6 +59,8 @@
     .btn:hover{background:var(--green-hover);transform:translateY(-1px)}
     .hint{font-size:12px;color:var(--muted);margin-top:13px}
     .result{display:none;max-width:760px;text-align:left;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--deep)}
+    .result p{margin:0 0 12px}
+    .download-link{display:inline-block;padding:12px 18px;font-size:14px}
     .result.show{display:block}
     .result.error{color:#a63b30;border-color:#f0d4d0}
     .trust{margin:28px auto 0;display:flex;justify-content:center;gap:25px;flex-wrap:wrap;color:var(--muted);font-size:12px}
@@ -132,7 +134,7 @@
       <div class="wrap">
         <span class="eyebrow"><i class="dot"></i> SIMPLE · FAST · FREE</span>
         <h1>Save Facebook videos<br><span class="accent">in a few clicks</span></h1>
-        <p class="sub">Paste a video link below to get started. Works with supported public Facebook video, Reel, and fb.watch links on your phone or computer.</p>
+        <p class="sub">Paste a public video link below to find an available download. Works with supported Facebook video, Reel, and fb.watch links on your phone or computer.</p>
         <form class="tool" id="downloader">
           <label class="inputbox">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -144,7 +146,7 @@
             <button class="mini-btn" id="pasteBtn" type="button">Paste</button>
           </label>
           <select class="quality" id="quality" aria-label="Video quality">
-            <option value="auto" selected>Auto quality</option>
+            <option value="auto" selected>Best available</option>
             <option value="sd">SD quality</option>
             <option value="hd">HD quality</option>
           </select>
@@ -152,7 +154,7 @@
         </form>
         <div class="result" id="result" role="status" aria-live="polite"></div>
         <div class="result" id="preview" aria-live="polite"></div>
-        <p class="hint">Supports links like facebook.com/watch, /reel/, /videos/, /share/v/, or fb.watch.</p>
+        <p class="hint">Supports public links like facebook.com/watch, /reel/, /videos/, /share/v/, or fb.watch.</p>
         <div class="trust">
           <span><b class="check">✓</b> No sign-up required</span>
           <span><b class="check">✓</b> Mobile friendly</span>
@@ -182,7 +184,7 @@
           <article class="card">
             <div class="num">03</div>
             <h3>Continue to your video</h3>
-            <p>Choose the available option and save it to your device when supported.</p>
+            <p>Choose a quality, then use the download button to save the video to your device.</p>
           </article>
         </div>
       </div>
@@ -226,11 +228,11 @@
         <div class="steps">
           <article class="card">
             <h3>About</h3>
-            <p>A lightweight helper designed to validate public Facebook video links for videos you own or have permission to save.</p>
+            <p>A lightweight helper that finds downloadable video streams from public Facebook video links for videos you own or have permission to save.</p>
           </article>
           <article class="card" id="privacy">
             <h3>Privacy</h3>
-            <p>This static web tool validates links locally in your browser; it does not store your links or send them to a third-party server.</p>
+            <p>Your submitted link is sent to this site's Worker to request the public Facebook page and video stream. The site does not intentionally store submitted links.</p>
           </article>
           <article class="card" id="contact">
             <h3>Contact</h3>
@@ -313,7 +315,7 @@
       return 'Facebook link';
     }
 
-    form.addEventListener('submit', e => {
+    form.addEventListener('submit', async e => {
       e.preventDefault();
       resetMessages();
       let u;
@@ -342,12 +344,43 @@
         return;
       }
 
-      const quality = qualitySelect.value.toUpperCase();
-      const linkType = detectVideoType(u);
-      result.textContent = `${linkType} detected · ${quality === 'AUTO' ? 'best available' : quality} quality selected.`;
+      const submitButton = form.querySelector('button[type="submit"]');
+      const originalLabel = submitButton.innerHTML;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Finding video…';
+      result.textContent = 'Checking whether this public video is available…';
       result.classList.add('show');
-      preview.classList.add('show');
-      preview.textContent = 'Preview and download options will appear when an authorized video service is connected. This static demo validates links in your browser and cannot fetch Facebook video metadata.';
+      try {
+        const response = await fetch('/api/resolve', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: u.href, quality: qualitySelect.value })
+        });
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error('The download service returned an invalid response. Please try again later.');
+        }
+        if (!response.ok) throw new Error(data.error || 'Could not find a downloadable video.');
+        const linkType = detectVideoType(u);
+        result.textContent = `${linkType} found · ${data.quality} quality available.`;
+        const message = document.createElement('p');
+        message.textContent = data.title || 'Your video is ready.';
+        const download = document.createElement('a');
+        download.className = 'btn download-link';
+        download.href = data.downloadUrl;
+        download.textContent = 'Download video ↓';
+        download.setAttribute('aria-label', `Download video in ${data.quality} quality`);
+        preview.replaceChildren(message, download);
+        preview.classList.add('show');
+      } catch (error) {
+        result.textContent = error instanceof Error ? error.message : 'Could not reach the download service. Please try again.';
+        result.classList.add('error');
+      } finally {
+        submitButton.disabled = false;
+        submitButton.innerHTML = originalLabel;
+      }
     });
 
     function setTheme(t) {

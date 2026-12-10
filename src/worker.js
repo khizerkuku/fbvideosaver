@@ -1,0 +1,210 @@
+const PAGE_HOSTS = ["facebook.com", "fb.watch"];
+const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
+const PAGE_LIMIT = 5 * 1024 * 1024;
+
+function hostIsAllowed(hostname, roots) {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  return roots.some((root) => host === root || host.endsWith(`.${root}`));
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+function validUrl(value, roots) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port || !hostIsAllowed(url.hostname, roots)) return null;
+  return url;
+}
+
+async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
+  let url = startUrl;
+  for (let hop = 0; hop < 6; hop += 1) {
+    const response = await fetch(url, { headers, redirect: "manual" });
+    if (response.status < 300 || response.status >= 400) return response;
+    const location = response.headers.get("location");
+    if (!location) return response;
+    const next = validUrl(new URL(location, url).href, roots);
+    if (!next) throw new Error("The video host redirected to an unsupported address.");
+    url = next;
+  }
+  throw new Error("The video host redirected too many times.");
+}
+
+async function readLimited(response, maxBytes) {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    text += decoder.decode(value, { stream: true });
+    if (total >= maxBytes) {
+      await reader.cancel();
+      break;
+    }
+  }
+  return text + decoder.decode();
+}
+
+function htmlDecode(value) {
+  return value
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#x([\da-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, decimal) => String.fromCodePoint(Number(decimal)));
+}
+
+function parseAttributes(tag) {
+  const attrs = {};
+  for (const match of tag.matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+    attrs[match[1].toLowerCase()] = htmlDecode(match[2] ?? match[3] ?? match[4] ?? "");
+  }
+  return attrs;
+}
+
+function unescapeJsonString(value) {
+  try {
+    return JSON.parse(`"${value}"`);
+  } catch {
+    return value.replace(/\\\//g, "/").replace(/\\u0026/gi, "&").replace(/\\u003d/gi, "=");
+  }
+}
+
+function resolveCandidates(html) {
+  const candidates = { hd: [], sd: [], auto: [] };
+  let title = "Facebook video";
+  const add = (bucket, value) => {
+    if (!value) return;
+    let url;
+    try {
+      url = new URL(htmlDecode(value.replace(/\\\//g, "/").replace(/\\u0026/gi, "&").replace(/\\u003d/gi, "=")));
+    } catch {
+      return;
+    }
+    if (url.protocol === "https:" && hostIsAllowed(url.hostname, MEDIA_HOSTS)) {
+      const normalized = url.href;
+      if (!Object.values(candidates).flat().includes(normalized)) candidates[bucket].push(normalized);
+    }
+  };
+
+  for (const rawTag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs = parseAttributes(rawTag[0]);
+    const key = (attrs.property || attrs.name || "").toLowerCase();
+    if (key === "og:title" && attrs.content) title = attrs.content.slice(0, 180);
+    if (["og:video", "og:video:url", "og:video:secure_url"].includes(key)) add("auto", attrs.content);
+  }
+
+  const fields = /"(playable_url_quality_hd|browser_native_hd_url|hd_src|playable_url|browser_native_sd_url|sd_src|og:video(?::url|:secure_url)?)"\s*:\s*"((?:\\.|[^"\\])*)"/gi;
+  for (const match of html.matchAll(fields)) {
+    const field = match[1].toLowerCase();
+    const quality = field.includes("hd") || field === "hd_src" ? "hd" : field.includes("sd") || field === "sd_src" ? "sd" : "auto";
+    add(quality, unescapeJsonString(match[2]));
+  }
+  return { title, candidates };
+}
+
+async function resolveVideo(request) {
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return json({ error: "Send a JSON body containing a Facebook video URL." }, 400);
+  }
+  if (!payload || typeof payload.url !== "string" || payload.url.length > 4096) return json({ error: "Please enter a valid Facebook video link." }, 400);
+  const pageUrl = validUrl(payload.url.trim(), PAGE_HOSTS);
+  if (!pageUrl || pageUrl.hostname === "facebook.com" && pageUrl.pathname === "/") {
+    return json({ error: "Please enter a specific public Facebook video, Reel, or fb.watch link." }, 400);
+  }
+
+  try {
+    const response = await fetchFollowingAllowedRedirects(pageUrl, PAGE_HOSTS, {
+      "user-agent": "Mozilla/5.0 (compatible; FBVideoSaver/1.0)",
+      accept: "text/html,application/xhtml+xml",
+    });
+    if (!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) {
+      return json({ error: "Facebook did not provide a public video page. Check that the video is public and still available." }, 422);
+    }
+    const html = await readLimited(response, PAGE_LIMIT);
+    const { title, candidates } = resolveCandidates(html);
+    const hd = candidates.hd[0];
+    const sd = candidates.sd[0];
+    const automatic = candidates.auto[0];
+    const requested = ["auto", "sd", "hd"].includes(payload.quality) ? payload.quality : "auto";
+    const chosen = requested === "hd" ? (hd ? [hd, "HD"] : sd ? [sd, "SD"] : automatic ? [automatic, "Available"] : null)
+      : requested === "sd" ? (sd ? [sd, "SD"] : hd ? [hd, "HD"] : automatic ? [automatic, "Available"] : null)
+      : (hd ? [hd, "HD"] : sd ? [sd, "SD"] : automatic ? [automatic, "Available"] : null);
+    if (!chosen) return json({ error: "This video is not directly accessible. It may be private, restricted, or Facebook may have changed its video page." }, 422);
+
+    const downloadUrl = new URL("/api/download", request.url);
+    downloadUrl.searchParams.set("media", chosen[0]);
+    downloadUrl.searchParams.set("quality", chosen[1].toLowerCase());
+    return json({ title, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Could not reach Facebook right now." }, 502);
+  }
+}
+
+async function downloadVideo(request) {
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Use GET to download a video." }, 405);
+  const incoming = new URL(request.url);
+  const mediaUrl = validUrl(incoming.searchParams.get("media") || "", MEDIA_HOSTS);
+  if (!mediaUrl) return json({ error: "The video download link is invalid or expired. Resolve the Facebook link again." }, 400);
+
+  try {
+    const headers = new Headers({
+      "user-agent": "Mozilla/5.0 (compatible; FBVideoSaver/1.0)",
+      referer: "https://www.facebook.com/",
+    });
+    const range = request.headers.get("range");
+    if (range) headers.set("range", range);
+    const response = await fetchFollowingAllowedRedirects(mediaUrl, MEDIA_HOSTS, headers);
+    if (!response.ok || !response.body) return json({ error: "Facebook could not serve this video. Resolve the link again and retry." }, 502);
+    const contentType = response.headers.get("content-type") || "video/mp4";
+    if (!contentType.toLowerCase().startsWith("video/") && !/application\/octet-stream/i.test(contentType)) {
+      return json({ error: "Facebook returned an unsupported media response." }, 502);
+    }
+    const outputHeaders = new Headers({
+      "content-type": contentType,
+      "content-disposition": 'attachment; filename="facebook-video.mp4"',
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "accept-ranges": "bytes",
+    });
+    for (const key of ["content-length", "content-range"]) {
+      const value = response.headers.get(key);
+      if (value) outputHeaders.set(key, value);
+    }
+    return new Response(request.method === "HEAD" ? null : response.body, { status: response.status, headers: outputHeaders });
+  } catch {
+    return json({ error: "The video download failed. The link may have expired; resolve it again and retry." }, 502);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/resolve") {
+      if (request.method !== "POST") return json({ error: "Use POST to resolve a Facebook video." }, 405);
+      return resolveVideo(request);
+    }
+    if (url.pathname === "/api/download") return downloadVideo(request);
+    return env.ASSETS.fetch(request);
+  },
+};
