@@ -205,6 +205,11 @@ async function downloadVideo(request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/google887f191e931d2ac5.html") {
+      return new Response("google-site-verification: google887f191e931d2ac5.html", {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
     if (url.pathname === "/robots.txt") {
       return new Response(`User-agent: *\nDisallow: /api/\nSitemap: ${SITE_URL}sitemap.xml\n`, {
         headers: { "content-type": "text/plain; charset=utf-8" },
