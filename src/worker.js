@@ -1,6 +1,7 @@
 const PAGE_HOSTS = ["facebook.com", "fb.watch"];
 const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
+const SITE_URL = "https://fbvideosaver.khizerkuku.workers.dev/";
 
 function hostIsAllowed(hostname, roots) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -204,6 +205,16 @@ async function downloadVideo(request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/robots.txt") {
+      return new Response(`User-agent: *\nDisallow: /api/\nSitemap: ${SITE_URL}sitemap.xml\n`, {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
+    if (url.pathname === "/sitemap.xml") {
+      return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE_URL}</loc></url></url>\n`, {
+        headers: { "content-type": "application/xml; charset=utf-8" },
+      });
+    }
     if (url.pathname === "/api/resolve") {
       if (request.method !== "POST") return json({ error: "Use POST to resolve a Facebook video." }, 405);
       return resolveVideo(request);
