@@ -1,7 +1,7 @@
 const PAGE_HOSTS = ["facebook.com", "fb.watch"];
 const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
-const SITE_URL = "https://fbvideosaver.khizerkuku.workers.dev/";
+const SITE_URL = "https://fbvid.download/";
 
 function hostIsAllowed(hostname, roots) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
