@@ -280,7 +280,7 @@
           </article>
           <article class="card" id="privacy">
             <h3>Privacy</h3>
-            <p>Your submitted link is sent to this site's Worker to request the public Facebook page and video stream. The site does not intentionally store submitted links.</p>
+            <p>Your link is sent to our server to find the public Facebook video. We count anonymous attempts, results, errors, and download clicks. Those analytics do not include Facebook links, video titles, or visitor identifiers.</p>
           </article>
           <article class="card" id="contact">
             <h3>Contact</h3>
@@ -363,6 +363,20 @@
       return 'Facebook link';
     }
 
+    function trackDownloadEvent(event) {
+      const url = '/api/analytics/' + event;
+      try {
+        if (navigator.sendBeacon?.(url)) return;
+      } catch {
+        // Fall back to a background request if the beacon cannot be queued.
+      }
+      fetch(url, { method: 'POST', keepalive: true, credentials: 'omit' }).catch(() => {});
+    }
+
+    const submitButton = form.querySelector('button[type="submit"]');
+    submitButton.addEventListener('click', () => trackDownloadEvent('get_video'));
+    input.addEventListener('invalid', () => trackDownloadEvent('error_invalid_link'));
+
     form.addEventListener('submit', async e => {
       e.preventDefault();
       resetMessages();
@@ -372,32 +386,36 @@
       } catch {
         result.textContent = 'Please paste a valid Facebook video link.';
         result.classList.add('show', 'error');
+        trackDownloadEvent('error_invalid_link');
         return;
       }
       if (!['http:', 'https:'].includes(u.protocol)) {
         result.textContent = 'Please use a valid http:// or https:// Facebook link.';
         result.classList.add('show', 'error');
+        trackDownloadEvent('error_invalid_link');
         return;
       }
       const host = u.hostname.toLowerCase().replace(/^www\./, '');
       if (!allowedHosts.includes(host)) {
         result.textContent = 'Unsupported link. Use a Facebook video, Reel, or fb.watch link. Private or removed videos may be unavailable.';
         result.classList.add('show', 'error');
+        trackDownloadEvent('error_invalid_link');
         return;
       }
       const hasPathOrQuery = (u.pathname && u.pathname !== '/') || u.search.length > 1;
       if (!hasPathOrQuery) {
         result.textContent = 'Please paste a specific Facebook video, Reel, or fb.watch link (not just the homepage).';
         result.classList.add('show', 'error');
+        trackDownloadEvent('error_invalid_link');
         return;
       }
 
-      const submitButton = form.querySelector('button[type="submit"]');
       const originalLabel = submitButton.innerHTML;
       submitButton.disabled = true;
       submitButton.textContent = 'Finding video…';
       result.textContent = 'Checking whether this public video is available…';
       result.classList.add('show');
+      let failureEvent = 'error_service';
       try {
         const response = await fetch('/api/resolve', {
           method: 'POST',
@@ -410,7 +428,11 @@
         } catch {
           throw new Error('The download service returned an invalid response. Please try again later.');
         }
-        if (!response.ok) throw new Error(data.error || 'Could not find a downloadable video.');
+        if (!response.ok) {
+          if (response.status === 422) failureEvent = 'error_unavailable';
+          if (response.status === 400) failureEvent = 'error_invalid_link';
+          throw new Error(data.error || 'Could not find a downloadable video.');
+        }
         const linkType = detectVideoType(u);
         result.textContent = `${linkType} found · ${data.quality} quality available.`;
         const message = document.createElement('p');
@@ -420,6 +442,7 @@
         download.href = data.downloadUrl;
         download.textContent = 'Download video ↓';
         download.setAttribute('aria-label', `Download video in ${data.quality} quality`);
+        download.addEventListener('click', () => trackDownloadEvent('download_click'));
         preview.replaceChildren(message, download);
         if (data.thumbnailUrl) {
           const thumbnail = document.createElement('img');
@@ -434,7 +457,9 @@
           preview.prepend(thumbnail);
         }
         preview.classList.add('show');
+        trackDownloadEvent('success');
       } catch (error) {
+        trackDownloadEvent(failureEvent);
         result.textContent = error instanceof Error ? error.message : 'Could not reach the download service. Please try again.';
         result.classList.add('error');
       } finally {

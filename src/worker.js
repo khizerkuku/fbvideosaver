@@ -2,6 +2,10 @@ const PAGE_HOSTS = ["facebook.com", "fb.watch"];
 const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
 const SITE_URL = "https://fbvid.download/";
+const DOWNLOAD_EVENTS = new Set([
+  "get_video", "success", "error_invalid_link", "error_unavailable",
+  "error_service", "download_click",
+]);
 
 function hostIsAllowed(hostname, roots) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -205,6 +209,21 @@ async function downloadVideo(request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/analytics/")) {
+      const event = url.pathname.slice("/api/analytics/".length);
+      const headers = { "cache-control": "no-store" };
+      if (!DOWNLOAD_EVENTS.has(event)) return new Response(null, { status: 404, headers });
+      if (request.method !== "POST") return new Response(null, { status: 405, headers });
+      if (request.headers.get("origin") !== url.origin) {
+        return new Response(null, { status: 403, headers });
+      }
+      try {
+        env.DOWNLOAD_ANALYTICS.writeDataPoint({ indexes: ["download_funnel"], blobs: [event] });
+        return new Response(null, { status: 204, headers });
+      } catch {
+        return new Response(null, { status: 503, headers });
+      }
+    }
     if (url.pathname === "/google887f191e931d2ac5.html") {
       return new Response("google-site-verification: google887f191e931d2ac5.html", {
         headers: { "content-type": "text/html; charset=utf-8" },
