@@ -61,6 +61,11 @@
     .hint{font-size:12px;color:var(--muted);margin-top:13px}
     .result{display:none;max-width:760px;text-align:left;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--deep)}
     .result p{margin:0 0 12px}
+    .search-history{max-width:760px;margin:14px auto 0;text-align:left}
+    .search-history summary{cursor:pointer;color:var(--deep);font-weight:700;font-size:14px}
+    .search-history ul{list-style:none;padding:0;margin:8px 0}
+    .search-history li + li{margin-top:6px}
+    .search-history li button{width:100%;text-align:left;overflow-wrap:anywhere}
     .download-link{display:inline-block;padding:12px 18px;font-size:14px}
     .guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
     .guide-card h3{margin-top:0}
@@ -162,6 +167,12 @@
         </form>
         <div class="result" id="result" role="status" aria-live="polite"></div>
         <div class="result" id="preview" aria-live="polite"></div>
+        <details class="search-history" id="searchHistory" hidden>
+          <summary>Recent searches</summary>
+          <ul id="searchHistoryList"></ul>
+          <button class="mini-btn" id="clearHistory" type="button">Clear history</button>
+        </details>
+        <p class="hint" id="historyStatus" role="status" hidden></p>
         <p class="hint">Supports public links like facebook.com/watch, /reel/, /videos/, /share/v/, or fb.watch.</p>
         <div class="trust">
           <span><b class="check">✓</b> No sign-up required</span>
@@ -281,6 +292,7 @@
           <article class="card" id="privacy">
             <h3>Privacy</h3>
             <p>Your link is sent to our server to find the public Facebook video. We count anonymous attempts, results, errors, and download clicks. Those analytics do not include Facebook links, video titles, or visitor identifiers.</p>
+            <p>Recent searches are stored in this browser so you can reuse a link. You can remove them using Clear history.</p>
           </article>
           <article class="card" id="contact">
             <h3>Contact</h3>
@@ -316,6 +328,75 @@
     const themeMeta = document.querySelector('meta[name="theme-color"]');
 
     const allowedHosts = ['facebook.com', 'm.facebook.com', 'fb.watch', 'web.facebook.com', 'l.facebook.com'];
+    const historyKey = 'fb-saver-search-history';
+    const historyLimit = 10;
+    const searchHistory = document.getElementById('searchHistory');
+    const historyList = document.getElementById('searchHistoryList');
+    const historyStatus = document.getElementById('historyStatus');
+
+    function readHistory() {
+      try {
+        const entries = JSON.parse(localStorage.getItem(historyKey) || '[]');
+        return Array.isArray(entries)
+          ? entries.filter(link => typeof link === 'string' && link.length <= 4096).slice(0, historyLimit)
+          : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function renderHistory() {
+      const entries = readHistory();
+      historyList.replaceChildren();
+      searchHistory.hidden = entries.length === 0;
+      for (const link of entries) {
+        const item = document.createElement('li');
+        const useLink = document.createElement('button');
+        useLink.type = 'button';
+        useLink.className = 'mini-btn';
+        useLink.textContent = link;
+        useLink.addEventListener('click', () => {
+          input.value = link;
+          syncClearBtn();
+          resetMessages();
+          input.focus();
+        });
+        item.append(useLink);
+        historyList.append(item);
+      }
+    }
+
+    function rememberSearch(url) {
+      const entry = new URL(url);
+      entry.hash = '';
+      const link = entry.href;
+      if (entry.username || entry.password || link.length > 4096) return;
+      try {
+        const entries = [link, ...readHistory().filter(saved => saved !== link)];
+        localStorage.setItem(historyKey, JSON.stringify(entries.slice(0, historyLimit)));
+      } catch {
+        return;
+      }
+      historyStatus.hidden = true;
+      renderHistory();
+    }
+
+    document.getElementById('clearHistory').addEventListener('click', () => {
+      try {
+        localStorage.removeItem(historyKey);
+        renderHistory();
+        historyStatus.textContent = 'Search history cleared.';
+        input.focus();
+      } catch {
+        historyStatus.textContent = 'Could not clear search history in this browser.';
+      }
+      historyStatus.hidden = false;
+    });
+
+    window.addEventListener('storage', event => {
+      if (event.key === historyKey || event.key === null) renderHistory();
+    });
+    renderHistory();
 
     function syncClearBtn() {
       clearBtn.hidden = input.value.trim().length === 0;
@@ -410,6 +491,7 @@
         return;
       }
 
+      rememberSearch(u.href);
       const originalLabel = submitButton.innerHTML;
       submitButton.disabled = true;
       submitButton.textContent = 'Finding video…';
@@ -475,10 +557,12 @@
       if (themeMeta) {
         themeMeta.setAttribute('content', t === 'dark' ? '#11191b' : '#f5fafb');
       }
-      localStorage.setItem('fb-saver-theme', t);
+      try { localStorage.setItem('fb-saver-theme', t); } catch {}
     }
 
-    setTheme(localStorage.getItem('fb-saver-theme') || 'light');
+    let savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('fb-saver-theme') || 'light'; } catch {}
+    setTheme(savedTheme);
     themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
     document.getElementById('year').textContent = new Date().getFullYear();
     syncClearBtn();
