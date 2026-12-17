@@ -7,7 +7,7 @@
     { "binding": "DOWNLOAD_ANALYTICS", "dataset": "download_events" }
   ],
   "build": {
-    "command": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist', {recursive:true}); fs.cpSync('guide-images', 'dist/guide-images', {recursive:true})\""
+    "command": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist', {recursive:true}); fs.cpSync('guide-images', 'dist/guide-images', {recursive:true}); fs.cpSync('guides', 'dist/guides', {recursive:true})\""
   },
   "assets": {
     "directory": "./dist",
