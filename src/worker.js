@@ -125,20 +125,15 @@ async function fetchPublicVideoPage(url, headers) {
         headers: { accept: "application/json", "user-agent": headers["user-agent"] },
         signal: AbortSignal.timeout(8000),
       });
-      error.embedStatus = String(response.status);
       if (response.ok) {
         const embed = JSON.parse(await readLimited(response, 64 * 1024));
         if (embed.type === "video" && typeof embed.html === "string") {
           const quote = embed.html.match(/<blockquote\b[^>]*>/i);
           if (quote) canonical = validUrl(parseAttributes(quote[0]).cite, ["facebook.com"]);
         }
-        if (!canonical) error.embedStatus += "-no-public-video";
       }
-    } catch (embedError) {
+    } catch {
       // If public metadata is unavailable, keep the original redirect error.
-      error.embedStatus = error.embedStatus
-        ? `${error.embedStatus}-invalid-metadata`
-        : embedError?.name || "fetch-error";
     }
     if (!canonical) throw error;
     return fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers);
@@ -229,9 +224,7 @@ async function resolveVideo(request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not reach Facebook right now.";
     if (["facebook_login_required", "redirect_loop"].includes(error?.code)) {
-      const response = json({ error: message, code: error.code }, 422);
-      if (error.embedStatus) response.headers.set("x-video-metadata-status", error.embedStatus);
-      return response;
+      return json({ error: message, code: error.code }, 422);
     }
     return json({ error: message }, 502);
   }
