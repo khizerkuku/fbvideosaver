@@ -1,4 +1,5 @@
-const PAGE_HOSTS = ["facebook.com", "fb.watch"];
+const SHORT_HOSTS = ["fb.watch", "fbwat.ch"];
+const PAGE_HOSTS = ["facebook.com", ...SHORT_HOSTS];
 const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
 const SITE_URL = "https://fbvid.download/";
@@ -53,7 +54,7 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     const response = await fetch(url, {
       headers,
       redirect: "manual",
-      ...(roots === PAGE_HOSTS && hostIsAllowed(url.hostname, ["fb.watch"]) ? { cache: "no-store" } : {}),
+      ...(roots === PAGE_HOSTS && hostIsAllowed(url.hostname, SHORT_HOSTS) ? { cache: "no-store" } : {}),
     });
     if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
@@ -67,6 +68,20 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     : "The video host redirected too many times.");
   error.code = "redirect_loop";
   throw error;
+}
+
+async function fetchPublicVideoPage(url, headers) {
+  try {
+    return await fetchFollowingAllowedRedirects(url, PAGE_HOSTS, headers);
+  } catch (error) {
+    if (error?.code !== "redirect_loop"
+      || !["fb.watch", "www.fb.watch"].includes(url.hostname)
+      || !/^\/[a-z0-9_-]+\/?$/i.test(url.pathname)) throw error;
+
+    // Facebook's alternate short domain resolves the same public short code.
+    const alternate = new URL(url.pathname, "https://fbwat.ch/");
+    return fetchFollowingAllowedRedirects(alternate, PAGE_HOSTS, headers);
+  }
 }
 
 async function readLimited(response, maxBytes) {
@@ -164,7 +179,7 @@ async function resolveVideo(request) {
   }
 
   try {
-    const response = await fetchFollowingAllowedRedirects(pageUrl, PAGE_HOSTS, {
+    const response = await fetchPublicVideoPage(pageUrl, {
       "user-agent": "Mozilla/5.0 (compatible; FBVideoSaver/1.0)",
       accept: "text/html,application/xhtml+xml",
     });
