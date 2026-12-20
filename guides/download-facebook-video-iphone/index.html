@@ -6,6 +6,11 @@
   <title>How to Download Facebook Videos on iPhone | FB Video Saver</title>
   <meta name="description" content="Download supported public Facebook videos and Reels as MP4 in Safari. See screenshots and find the saved file in the iPhone Files app.">
   <link rel="canonical" href="https://fbvid.download/guides/download-facebook-video-iphone/">
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('fb-saver-theme') === 'dark' ? 'dark' : 'light';
+    } catch {}
+  </script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-G0NYMQYFFG" referrerpolicy="no-referrer"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -34,16 +39,15 @@
     input, select, button, .button { font: inherit; padding: 10px 12px; border-radius: 8px; }
     input, select { border: 1px solid var(--line); margin: 4px 0 10px; }
     input { width: 100%; box-sizing: border-box; font-size: 16px; }
-    button, .button { display: inline-block; border: 0; background: #07566e; color: #fff; font-weight: 650; }
+    button, .button { display: inline-block; border: 0; background: #07566e; color: #fff; font-weight: 650; cursor: pointer; }
+    #theme-toggle { background: transparent; border: 1px solid var(--line); border-radius: 999px; color: inherit; min-height: 44px; }
     button:disabled { opacity: .65; }
     #status, #quality-note { margin: 8px 0; }
     [hidden] { display: none !important; }
     .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
     figure { margin: 0; }
     figure img { width: 100%; max-width: 320px; height: auto; border: 1px solid var(--line); border-radius: 12px; }
-    @media (prefers-color-scheme: dark) {
-      :root { color-scheme: dark; color: #e9f5f7; background: #11191b; --panel: #182527; --line: #486368; --link: #9be3f2; }
-    }
+    :root[data-theme="dark"] { color-scheme: dark; color: #e9f5f7; background: #11191b; --panel: #182527; --line: #486368; --link: #9be3f2; }
   </style>
 </head>
 <body>
@@ -53,6 +57,7 @@
       <a href="/#mobile-guide">Mobile guide</a>
       <a href="#downloader" aria-current="page">iPhone Downloader</a>
       <a href="/#faq">FAQ</a>
+      <button type="button" id="theme-toggle" aria-label="Switch to dark theme">☾ Dark</button>
     </nav>
   </header>
   <main>
@@ -104,6 +109,21 @@
     const status = document.getElementById('status');
     const download = document.getElementById('download');
     const submit = form.querySelector('button');
+    const themeToggle = document.getElementById('theme-toggle');
+    const root = document.documentElement;
+
+    function updateThemeButton() {
+      const dark = root.dataset.theme === 'dark';
+      themeToggle.textContent = dark ? '☀ Light' : '☾ Dark';
+      themeToggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    }
+
+    updateThemeButton();
+    themeToggle.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('fb-saver-theme', root.dataset.theme); } catch {}
+      updateThemeButton();
+    });
 
     function track(event) {
       fetch('/api/analytics/' + event, { method: 'POST', keepalive: true, credentials: 'omit' }).catch(() => {});
