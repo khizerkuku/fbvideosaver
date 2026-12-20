@@ -152,6 +152,17 @@
           if (response.status === 400) failure = 'error_invalid_link';
           if (response.status === 422) failure = 'error_unavailable';
           status.textContent = result.error || 'The video could not be downloaded.';
+          if (result.code === 'redirect_loop') {
+            const original = new URL(input.value.trim());
+            if (original.protocol === 'https:' && !original.username && !original.password) {
+              const openLink = document.createElement('a');
+              openLink.href = original.href;
+              openLink.target = '_blank';
+              openLink.rel = 'noopener noreferrer';
+              openLink.textContent = 'Open the original link in Facebook';
+              status.append(document.createElement('br'), openLink);
+            }
+          }
           track(failure);
           return;
         }

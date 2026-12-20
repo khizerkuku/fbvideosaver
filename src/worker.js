@@ -37,7 +37,6 @@ function validUrl(value, roots) {
 async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
   let url = startUrl;
   const visited = new Set();
-  const steps = [];
   for (let hop = 0; hop < 6; hop += 1) {
     if (roots === PAGE_HOSTS) {
       const isVideoPath = /^\/(?:[^/]+\/)?videos\/\d+\/?$/i.test(url.pathname)
@@ -52,9 +51,6 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     if (visited.has(url.href)) break;
     visited.add(url.href);
     const response = await fetch(url, { headers, redirect: "manual" });
-    const route = hostIsAllowed(url.hostname, ["fb.watch"]) ? "short"
-      : /^\/(watch|reel|share|login|checkpoint)(\/|\.php|$)/i.exec(url.pathname)?.[1] || "other";
-    steps.push(`${route}-${response.status}`);
     if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
     if (!location) return response;
@@ -65,7 +61,7 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
   const error = new Error(roots === PAGE_HOSTS
     ? "Facebook could not open this link. If it opens in your browser, copy the full video address and try again."
     : "The video host redirected too many times.");
-  error.redirectSteps = steps.join(".");
+  error.code = "redirect_loop";
   throw error;
 }
 
@@ -187,9 +183,9 @@ async function resolveVideo(request) {
     downloadUrl.searchParams.set("quality", chosen[1].toLowerCase());
     return json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
   } catch (error) {
-    const result = json({ error: error instanceof Error ? error.message : "Could not reach Facebook right now." }, 502);
-    if (error?.redirectSteps) result.headers.set("x-video-redirect-steps", error.redirectSteps);
-    return result;
+    const message = error instanceof Error ? error.message : "Could not reach Facebook right now.";
+    if (error?.code === "redirect_loop") return json({ error: message, code: "redirect_loop" }, 422);
+    return json({ error: message }, 502);
   }
 }
 

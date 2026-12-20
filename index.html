@@ -75,6 +75,7 @@
     .hint{font-size:12px;color:var(--muted);margin-top:13px}
     .result{display:none;max-width:760px;text-align:left;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--deep)}
     .result p{margin:0 0 12px}
+    .result .open-video-link{display:inline-block;margin-top:8px;text-decoration:underline;text-underline-offset:3px}
     .search-history{max-width:760px;margin:14px auto 0;text-align:left}
     .search-history summary{cursor:pointer;color:var(--deep);font-weight:700;font-size:14px}
     .search-history ul{list-style:none;padding:0;margin:8px 0}
@@ -559,7 +560,19 @@
         if (!response.ok) {
           if (response.status === 422) failureEvent = 'error_unavailable';
           if (response.status === 400) failureEvent = 'error_invalid_link';
-          throw new Error(data.error || 'Could not find a downloadable video.');
+          trackDownloadEvent(failureEvent);
+          result.textContent = data.error || 'Could not find a downloadable video.';
+          result.classList.add('error');
+          if (data.code === 'redirect_loop') {
+            const openLink = document.createElement('a');
+            openLink.className = 'open-video-link';
+            openLink.href = u.href;
+            openLink.target = '_blank';
+            openLink.rel = 'noopener noreferrer';
+            openLink.textContent = 'Open the original link in Facebook';
+            result.append(document.createElement('br'), openLink);
+          }
+          return;
         }
         const linkType = detectVideoType(u);
         result.textContent = `${linkType} found · ${data.quality} quality available.`;
