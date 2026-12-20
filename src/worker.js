@@ -106,6 +106,40 @@ function parseAttributes(tag) {
   return attrs;
 }
 
+async function fetchPublicVideoPage(url, headers) {
+  try {
+    return await fetchFollowingAllowedRedirects(url, PAGE_HOSTS, headers);
+  } catch (error) {
+    const isShortLink = ["fb.watch", "www.fb.watch"].includes(url.hostname)
+      && /^\/[a-z0-9_-]+\/?$/i.test(url.pathname);
+    if (!isShortLink || !["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
+
+    // The official public embed can identify the original post even when the short URL loops.
+    // Use only the cited public Facebook page URL. Never execute the embed HTML.
+    let canonical;
+    try {
+      const embedUrl = new URL("https://graph.facebook.com/v27.0/oembed_video");
+      embedUrl.searchParams.set("url", `https://fb.watch${url.pathname}`);
+      const response = await fetch(embedUrl, {
+        redirect: "error",
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (response.ok) {
+        const embed = JSON.parse(await readLimited(response, 64 * 1024));
+        if (embed.type === "video" && typeof embed.html === "string") {
+          const quote = embed.html.match(/<blockquote\b[^>]*>/i);
+          if (quote) canonical = validUrl(parseAttributes(quote[0]).cite, ["facebook.com"]);
+        }
+      }
+    } catch {
+      // If public metadata is unavailable, keep the original redirect error.
+    }
+    if (!canonical) throw error;
+    return fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers);
+  }
+}
+
 function unescapeJsonString(value) {
   try {
     return JSON.parse(`"${value}"`);
@@ -165,7 +199,7 @@ async function resolveVideo(request) {
   }
 
   try {
-    const response = await fetchFollowingAllowedRedirects(pageUrl, PAGE_HOSTS, {
+    const response = await fetchPublicVideoPage(pageUrl, {
       "user-agent": "Mozilla/5.0 (compatible; FBVideoSaver/1.0)",
       accept: "text/html,application/xhtml+xml",
     });
