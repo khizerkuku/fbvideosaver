@@ -122,18 +122,21 @@ async function fetchPublicVideoPage(url, headers) {
       embedUrl.searchParams.set("url", `https://fb.watch${url.pathname}`);
       const response = await fetch(embedUrl, {
         redirect: "error",
-        headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(5000),
+        headers: { accept: "application/json", "user-agent": headers["user-agent"] },
+        signal: AbortSignal.timeout(8000),
       });
+      error.embedStatus = String(response.status);
       if (response.ok) {
         const embed = JSON.parse(await readLimited(response, 64 * 1024));
         if (embed.type === "video" && typeof embed.html === "string") {
           const quote = embed.html.match(/<blockquote\b[^>]*>/i);
           if (quote) canonical = validUrl(parseAttributes(quote[0]).cite, ["facebook.com"]);
         }
+        if (!canonical) error.embedStatus += "-no-public-video";
       }
-    } catch {
+    } catch (embedError) {
       // If public metadata is unavailable, keep the original redirect error.
+      error.embedStatus = embedError?.name || "fetch-error";
     }
     if (!canonical) throw error;
     return fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers);
@@ -223,8 +226,11 @@ async function resolveVideo(request) {
     return json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not reach Facebook right now.";
-    if (error?.code === "facebook_login_required") return json({ error: message, code: error.code }, 422);
-    if (error?.code === "redirect_loop") return json({ error: message, code: "redirect_loop" }, 422);
+    if (["facebook_login_required", "redirect_loop"].includes(error?.code)) {
+      const response = json({ error: message, code: error.code }, 422);
+      if (error.embedStatus) response.headers.set("x-video-metadata-status", error.embedStatus);
+      return response;
+    }
     return json({ error: message }, 502);
   }
 }
