@@ -106,13 +106,50 @@ function parseAttributes(tag) {
   return attrs;
 }
 
+async function resolveFacebookShareLink(pathname) {
+  const shareUrl = new URL(pathname, "https://www.facebook.com");
+  const resolver = new URL("https://api.domainee.dev/v1/tools/redirect-checker");
+  resolver.searchParams.set("url", shareUrl.href);
+  try {
+    const response = await fetch(resolver, {
+      headers: { accept: "application/json" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const result = JSON.parse(await readLimited(response, 64 * 1024));
+    if (!result?.ok || result.data?.startUrl !== shareUrl.href || result.data.hops?.at(-1)?.status !== 200) return null;
+
+    const target = validUrl(result.data.finalUrl, ["facebook.com"]);
+    if (!target || !["facebook.com", "www.facebook.com", "m.facebook.com"].includes(target.hostname)) return null;
+    if (/^\/(?:reel|(?:[^/]+\/)?videos)\/\d+\/?$/i.test(target.pathname)) {
+      return new URL(target.pathname, "https://www.facebook.com");
+    }
+    const videoId = target.searchParams.get("v");
+    if (/^\/watch\/?$/i.test(target.pathname) && /^\d+$/.test(videoId || "")) {
+      return new URL(`/watch/?v=${videoId}`, "https://www.facebook.com");
+    }
+  } catch {
+    // Keep Facebook's original error when the resolver is unavailable.
+  }
+  return null;
+}
+
 async function fetchPublicVideoPage(url, headers) {
   try {
     return await fetchFollowingAllowedRedirects(url, PAGE_HOSTS, headers);
   } catch (error) {
+    if (!["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
+    const isShareLink = ["facebook.com", "www.facebook.com", "m.facebook.com"].includes(url.hostname)
+      && /^\/share\/[vr]\/[a-z0-9]+\/?$/i.test(url.pathname);
+    if (isShareLink) {
+      const canonical = await resolveFacebookShareLink(url.pathname);
+      if (!canonical) throw error;
+      return fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers);
+    }
     const isShortLink = ["fb.watch", "www.fb.watch"].includes(url.hostname)
       && /^\/[a-z0-9_-]+\/?$/i.test(url.pathname);
-    if (!isShortLink || !["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
+    if (!isShortLink) throw error;
 
     // The official public embed can identify the original post even when the short URL loops.
     // Use only the cited public Facebook page URL. Never execute the embed HTML.
