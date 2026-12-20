@@ -1,5 +1,4 @@
-const SHORT_HOSTS = ["fb.watch", "fbwat.ch"];
-const PAGE_HOSTS = ["facebook.com", ...SHORT_HOSTS];
+const PAGE_HOSTS = ["facebook.com", "fb.watch"];
 const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
 const SITE_URL = "https://fbvid.download/";
@@ -38,8 +37,6 @@ function validUrl(value, roots) {
 async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
   let url = startUrl;
   const visited = new Set();
-  const inspectPublicSample = /^https:\/\/(fb\.watch|fbwat\.ch)\/g6BAoFX0PQ\/?$/.test(startUrl.href);
-  const sampleRedirects = [];
   for (let hop = 0; hop < 6; hop += 1) {
     if (roots === PAGE_HOSTS) {
       const isVideoPath = /^\/(?:[^/]+\/)?videos\/\d+\/?$/i.test(url.pathname)
@@ -53,39 +50,24 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     }
     if (visited.has(url.href)) break;
     visited.add(url.href);
-    const response = await fetch(url, {
-      headers,
-      redirect: "manual",
-      ...(roots === PAGE_HOSTS && hostIsAllowed(url.hostname, SHORT_HOSTS) ? { cache: "no-store" } : {}),
-    });
+    const response = await fetch(url, { headers, redirect: "manual" });
     if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
     if (!location) return response;
     const next = validUrl(new URL(location, url).href, roots);
     if (!next) throw new Error("The video host redirected to an unsupported address.");
-    if (inspectPublicSample) sampleRedirects.push(next.hostname + next.pathname + "?" + [...next.searchParams.keys()].join(","));
+    if (roots === PAGE_HOSTS && /^\/(?:login|checkpoint)(?:[/.]|$)/i.test(next.pathname)) {
+      const error = new Error("Facebook redirected this link to a sign-in page. No public video was returned to the downloader.");
+      error.code = "facebook_login_required";
+      throw error;
+    }
     url = next;
   }
   const error = new Error(roots === PAGE_HOSTS
     ? "Facebook could not open this link. If it opens in your browser, copy the full video address and try again."
     : "The video host redirected too many times.");
   error.code = "redirect_loop";
-  if (inspectPublicSample) error.sampleRedirects = sampleRedirects;
   throw error;
-}
-
-async function fetchPublicVideoPage(url, headers) {
-  try {
-    return await fetchFollowingAllowedRedirects(url, PAGE_HOSTS, headers);
-  } catch (error) {
-    if (error?.code !== "redirect_loop"
-      || !["fb.watch", "www.fb.watch"].includes(url.hostname)
-      || !/^\/[a-z0-9_-]+\/?$/i.test(url.pathname)) throw error;
-
-    // Facebook's alternate short domain resolves the same public short code.
-    const alternate = new URL(url.pathname, "https://fbwat.ch/");
-    return fetchFollowingAllowedRedirects(alternate, PAGE_HOSTS, headers);
-  }
 }
 
 async function readLimited(response, maxBytes) {
@@ -183,7 +165,7 @@ async function resolveVideo(request) {
   }
 
   try {
-    const response = await fetchPublicVideoPage(pageUrl, {
+    const response = await fetchFollowingAllowedRedirects(pageUrl, PAGE_HOSTS, {
       "user-agent": "Mozilla/5.0 (compatible; FBVideoSaver/1.0)",
       accept: "text/html,application/xhtml+xml",
     });
@@ -207,7 +189,8 @@ async function resolveVideo(request) {
     return json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not reach Facebook right now.";
-    if (error?.code === "redirect_loop") return json({ error: message, code: "redirect_loop", sampleRedirects: error.sampleRedirects }, 422);
+    if (error?.code === "facebook_login_required") return json({ error: message, code: error.code }, 422);
+    if (error?.code === "redirect_loop") return json({ error: message, code: "redirect_loop" }, 422);
     return json({ error: message }, 502);
   }
 }
