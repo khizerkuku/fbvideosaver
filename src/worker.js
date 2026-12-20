@@ -51,7 +51,13 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     }
     if (visited.has(url.href)) break;
     visited.add(url.href);
-    const response = await fetch(url, { headers, redirect: "manual" });
+    const isShareLink = roots === PAGE_HOSTS && hostIsAllowed(url.hostname, ["facebook.com"])
+      && /^\/share\/[vr]\/[a-z0-9]+\/?$/i.test(url.pathname);
+    const response = await fetch(url, {
+      headers,
+      redirect: "manual",
+      ...(isShareLink ? { cache: "no-store" } : {}),
+    });
     if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
     if (!location) return response;
