@@ -22,6 +22,10 @@
     :root { color-scheme: light; font: 100%/1.6 system-ui, sans-serif; color: #172c36; background: #f5fafb; --panel: #fff; --line: #cbdde3; --link: #07566e; }
     body { width: min(720px, calc(100% - 36px)); margin: auto; }
     header, footer { padding: 22px 0; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    header [aria-current="page"] { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: #216847; color: #fff; font-weight: 650; text-decoration: none; }
+    header [aria-current="page"]:active { background: linear-gradient(145deg, #249cb3, #176883); }
     h1 { font-size: clamp(2rem, 6vw, 3.1rem); line-height: 1.1; }
     h2 { line-height: 1.25; margin-top: 28px; }
     a { color: var(--link); text-underline-offset: .18em; }
@@ -43,7 +47,14 @@
   </style>
 </head>
 <body>
-  <header><a href="/">FB Video Saver</a></header>
+  <header>
+    <a href="/">FB Video Saver</a>
+    <nav aria-label="Primary navigation">
+      <a href="/#mobile-guide">Mobile guide</a>
+      <a href="#downloader" aria-current="page">iPhone Downloader</a>
+      <a href="/#faq">FAQ</a>
+    </nav>
+  </header>
   <main>
     <article>
       <h1>How to download Facebook videos on iPhone</h1>
