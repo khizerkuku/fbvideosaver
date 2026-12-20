@@ -38,6 +38,8 @@ function validUrl(value, roots) {
 async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
   let url = startUrl;
   const visited = new Set();
+  const inspectPublicSample = /^https:\/\/(fb\.watch|fbwat\.ch)\/g6BAoFX0PQ\/?$/.test(startUrl.href);
+  const sampleRedirects = [];
   for (let hop = 0; hop < 6; hop += 1) {
     if (roots === PAGE_HOSTS) {
       const isVideoPath = /^\/(?:[^/]+\/)?videos\/\d+\/?$/i.test(url.pathname)
@@ -61,12 +63,14 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     if (!location) return response;
     const next = validUrl(new URL(location, url).href, roots);
     if (!next) throw new Error("The video host redirected to an unsupported address.");
+    if (inspectPublicSample) sampleRedirects.push(next.hostname + next.pathname + "?" + [...next.searchParams.keys()].join(","));
     url = next;
   }
   const error = new Error(roots === PAGE_HOSTS
     ? "Facebook could not open this link. If it opens in your browser, copy the full video address and try again."
     : "The video host redirected too many times.");
   error.code = "redirect_loop";
+  if (inspectPublicSample) error.sampleRedirects = sampleRedirects;
   throw error;
 }
 
@@ -203,7 +207,7 @@ async function resolveVideo(request) {
     return json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not reach Facebook right now.";
-    if (error?.code === "redirect_loop") return json({ error: message, code: "redirect_loop" }, 422);
+    if (error?.code === "redirect_loop") return json({ error: message, code: "redirect_loop", sampleRedirects: error.sampleRedirects }, 422);
     return json({ error: message }, 502);
   }
 }
