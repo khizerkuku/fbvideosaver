@@ -45,6 +45,7 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
       if (hostIsAllowed(url.hostname, ["facebook.com"]) && (isVideoPath || isWatchVideo)) {
         // The video ID identifies the destination. Sharing metadata can restart the short-link redirect.
         url.searchParams.delete("share_url");
+        url.searchParams.delete("rdid");
         if (url.searchParams.get("ref") === "sharing") url.searchParams.delete("ref");
       }
     }
