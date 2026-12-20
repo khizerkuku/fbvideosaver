@@ -36,7 +36,20 @@ function validUrl(value, roots) {
 
 async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
   let url = startUrl;
+  const visited = new Set();
   for (let hop = 0; hop < 6; hop += 1) {
+    if (roots === PAGE_HOSTS) {
+      const isVideoPath = /^\/(?:[^/]+\/)?videos\/\d+\/?$/i.test(url.pathname)
+        || /^\/reel\/\d+\/?$/i.test(url.pathname);
+      const isWatchVideo = /^\/watch\/?$/i.test(url.pathname) && /^\d+$/.test(url.searchParams.get("v") || "");
+      if (hostIsAllowed(url.hostname, ["facebook.com"]) && (isVideoPath || isWatchVideo)) {
+        // The video ID identifies the destination. Sharing metadata can restart the short-link redirect.
+        url.searchParams.delete("share_url");
+        if (url.searchParams.get("ref") === "sharing") url.searchParams.delete("ref");
+      }
+    }
+    if (visited.has(url.href)) break;
+    visited.add(url.href);
     const response = await fetch(url, { headers, redirect: "manual" });
     if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
@@ -45,7 +58,9 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     if (!next) throw new Error("The video host redirected to an unsupported address.");
     url = next;
   }
-  throw new Error("The video host redirected too many times.");
+  throw new Error(roots === PAGE_HOSTS
+    ? "Facebook could not open this link. If it opens in your browser, copy the full video address and try again."
+    : "The video host redirected too many times.");
 }
 
 async function readLimited(response, maxBytes) {
