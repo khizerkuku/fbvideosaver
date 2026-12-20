@@ -50,7 +50,11 @@ async function fetchFollowingAllowedRedirects(startUrl, roots, headers) {
     }
     if (visited.has(url.href)) break;
     visited.add(url.href);
-    const response = await fetch(url, { headers, redirect: "manual" });
+    const response = await fetch(url, {
+      headers,
+      redirect: "manual",
+      ...(roots === PAGE_HOSTS && hostIsAllowed(url.hostname, ["fb.watch"]) ? { cache: "no-store" } : {}),
+    });
     if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
     if (!location) return response;
