@@ -235,7 +235,7 @@ export default {
       });
     }
     if (url.pathname === "/sitemap.xml") {
-      return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE_URL}</loc></url><url><loc>${SITE_URL}guides/facebook-video-link-not-working/</loc></url><url><loc>${SITE_URL}guides/save-facebook-reels-as-mp4/</loc></url></urlset>\n`, {
+      return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE_URL}</loc></url><url><loc>${SITE_URL}guides/facebook-video-link-not-working/</loc></url><url><loc>${SITE_URL}guides/save-facebook-reels-as-mp4/</loc></url><url><loc>${SITE_URL}guides/download-facebook-video-iphone/</loc></url></urlset>\n`, {
         headers: { "content-type": "application/xml; charset=utf-8" },
       });
     }

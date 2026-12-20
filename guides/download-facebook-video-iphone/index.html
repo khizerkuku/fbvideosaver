@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>How to Download Facebook Videos on iPhone | FB Video Saver</title>
+  <meta name="description" content="Download supported public Facebook videos and Reels as MP4 in Safari. See screenshots and find the saved file in the iPhone Files app.">
+  <link rel="canonical" href="https://fbvid.download/guides/download-facebook-video-iphone/">
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-G0NYMQYFFG" referrerpolicy="no-referrer"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { window.dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-G0NYMQYFFG', {
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      page_location: location.origin + location.pathname,
+      page_referrer: document.referrer ? new URL(document.referrer).origin : ''
+    });
+  </script>
+  <style>
+    :root { color-scheme: light; font: 100%/1.6 system-ui, sans-serif; color: #172c36; background: #f5fafb; --panel: #fff; --line: #cbdde3; --link: #07566e; }
+    body { width: min(720px, calc(100% - 36px)); margin: auto; }
+    header, footer { padding: 22px 0; }
+    h1 { font-size: clamp(2rem, 6vw, 3.1rem); line-height: 1.1; }
+    h2 { line-height: 1.25; margin-top: 28px; }
+    a { color: var(--link); text-underline-offset: .18em; }
+    form { padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+    label { display: block; font-weight: 650; }
+    input, select, button, .button { font: inherit; padding: 10px 12px; border-radius: 8px; }
+    input, select { border: 1px solid var(--line); margin: 4px 0 10px; }
+    input { width: 100%; box-sizing: border-box; font-size: 16px; }
+    button, .button { display: inline-block; border: 0; background: #07566e; color: #fff; font-weight: 650; }
+    button:disabled { opacity: .65; }
+    #status, #quality-note { margin: 8px 0; }
+    [hidden] { display: none !important; }
+    .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+    figure { margin: 0; }
+    figure img { width: 100%; max-width: 320px; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+    @media (prefers-color-scheme: dark) {
+      :root { color-scheme: dark; color: #e9f5f7; background: #11191b; --panel: #182527; --line: #486368; --link: #9be3f2; }
+    }
+  </style>
+</head>
+<body>
+  <header><a href="/">FB Video Saver</a></header>
+  <main>
+    <article>
+      <h1>How to download Facebook videos on iPhone</h1>
+      <p>Copy a public Facebook video or Reel link, open this page in Safari, and paste the link below. If a download is available, save the MP4 and open it from Safari Downloads or the Files app.</p>
+      <form id="downloader">
+        <label for="video-url">Facebook video or Reel link</label>
+        <input id="video-url" type="url" inputmode="url" autocomplete="off" maxlength="4096" placeholder="https://www.facebook.com/…" required>
+        <label for="quality">Video quality</label>
+        <select id="quality">
+          <option value="auto">Best available</option>
+          <option value="hd">HD</option>
+          <option value="sd">SD</option>
+        </select>
+        <button type="submit">Get video</button>
+        <p id="status" role="status"></p>
+        <a id="download" class="button" hidden>Download video</a>
+      </form>
+      <p><a href="/#downloader">Open the homepage downloader</a></p>
+      <h2>Copy the video link and save the MP4</h2>
+      <ol>
+        <li>Open the individual clip in Facebook and tap <strong>Share → Copy link</strong>.</li>
+        <li>Return to Safari, paste the link into the form, and tap <strong>Get video</strong>.</li>
+        <li>Check the available quality, tap <strong>Download video</strong>, and confirm if Safari asks.</li>
+      </ol>
+      <div class="screens">
+        <figure>
+          <img src="/guide-images/iphone.png" width="500" height="810" loading="lazy" decoding="async" alt="FB Video Saver on a narrow screen with a pasted Facebook link and the Get video button">
+          <figcaption>Paste the copied link and tap Get video.</figcaption>
+        </figure>
+        <figure>
+          <img src="/guide-images/android.png" width="500" height="810" loading="lazy" decoding="async" alt="Example mobile download result with HD quality and a Download video button">
+          <figcaption>Example result from the main downloader. The form above also provides a Download video button.</figcaption>
+        </figure>
+      </div>
+      <h2>Where is the video saved on iPhone?</h2>
+      <p>Open Safari’s Downloads list next to the address field, or open <strong>Files → Browse</strong> and look for Downloads under iCloud Drive or On My iPhone, depending on your Safari settings. If you want a copy in Photos, open the MP4 in Files and choose <strong>Share → Save Video</strong> when available. <a href="https://support.apple.com/en-us/102440">Apple’s guide to finding downloads</a> shows the iPhone screens.</p>
+      <h2>What if Safari shows no download option?</h2>
+      <p>Check that the link opens the specific video without requiring a Facebook login. Some public videos still have no downloadable stream. If the selected quality is unavailable, try Best available. See the <a href="/guides/facebook-video-link-not-working/">Facebook link troubleshooting guide</a> for examples.</p>
+      <p>Save videos you own or have permission to download.</p>
+    </article>
+  </main>
+  <footer><a href="/">Back to FB Video Saver</a> · <a href="/#privacy">Privacy</a></footer>
+  <script>
+    const form = document.getElementById('downloader');
+    const input = document.getElementById('video-url');
+    const quality = document.getElementById('quality');
+    const status = document.getElementById('status');
+    const download = document.getElementById('download');
+    const submit = form.querySelector('button');
+
+    function track(event) {
+      fetch('/api/analytics/' + event, { method: 'POST', keepalive: true, credentials: 'omit' }).catch(() => {});
+    }
+
+    submit.addEventListener('click', () => track('get_video'));
+    input.addEventListener('invalid', () => track('error_invalid_link'));
+    download.addEventListener('click', () => track('download_click'));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      submit.disabled = true;
+      input.readOnly = true;
+      quality.disabled = true;
+      download.hidden = true;
+      status.textContent = 'Checking the video link…';
+      let failure = 'error_service';
+      try {
+        const response = await fetch('/api/resolve', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: input.value.trim(), quality: quality.value })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          if (response.status === 400) failure = 'error_invalid_link';
+          if (response.status === 422) failure = 'error_unavailable';
+          status.textContent = result.error || 'The video could not be downloaded.';
+          track(failure);
+          return;
+        }
+        if (typeof result.downloadUrl !== 'string' || !result.downloadUrl.startsWith('/api/download?')) {
+          throw new Error('Unexpected download URL');
+        }
+        status.textContent = result.quality + ' quality available.';
+        download.href = result.downloadUrl;
+        download.hidden = false;
+        track('success');
+      } catch {
+        status.textContent = 'Could not check the video right now. Please try again.';
+        track(failure);
+      } finally {
+        submit.disabled = false;
+        input.readOnly = false;
+        quality.disabled = false;
+      }
+    });
+    input.addEventListener('input', () => {
+      download.hidden = true;
+      status.textContent = '';
+    });
+  </script>
+</body>
+</html>
