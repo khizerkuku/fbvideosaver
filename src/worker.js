@@ -110,9 +110,33 @@ async function fetchPublicVideoPage(url, headers) {
   try {
     return await fetchFollowingAllowedRedirects(url, PAGE_HOSTS, headers);
   } catch (error) {
+    const isShareLink = ["facebook.com", "www.facebook.com", "m.facebook.com"].includes(url.hostname)
+      && /^\/share\/[vr]\/[a-z0-9]+\/?$/i.test(url.pathname);
     const isShortLink = ["fb.watch", "www.fb.watch"].includes(url.hostname)
       && /^\/[a-z0-9_-]+\/?$/i.test(url.pathname);
-    if (!isShortLink || !["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
+    if (!(isShareLink || isShortLink) || !["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
+
+    if (isShareLink) {
+      // A public HEAD redirect can identify the video without fetching the share page body.
+      let canonical;
+      try {
+        const shareUrl = new URL(url.pathname, "https://www.facebook.com");
+        const response = await fetch(shareUrl, { method: "HEAD", headers, redirect: "manual", signal: AbortSignal.timeout(5000) });
+        const location = response.headers.get("location");
+        if (response.status >= 300 && response.status < 400 && location) {
+          const target = validUrl(new URL(location, shareUrl).href, ["facebook.com"]);
+          if (target && [/^\/reel\/\d+\/?$/i, /^\/(?:[^/]+\/)?videos\/\d+\/?$/i].some((pattern) => pattern.test(target.pathname))) {
+            canonical = new URL(target.pathname, "https://www.facebook.com");
+          } else if (target && /^\/watch\/?$/i.test(target.pathname) && /^\d+$/.test(target.searchParams.get("v") || "")) {
+            canonical = new URL(`/watch/?v=${target.searchParams.get("v")}`, "https://www.facebook.com");
+          }
+        }
+      } catch {
+        // Preserve the original error if the public redirect is unavailable.
+      }
+      if (!canonical) throw error;
+      return fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers);
+    }
 
     // The official public embed can identify the original post even when the short URL loops.
     // Use only the cited public Facebook page URL. Never execute the embed HTML.
