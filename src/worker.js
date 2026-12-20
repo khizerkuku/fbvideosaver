@@ -130,9 +130,7 @@ async function resolveShareDestination(shareUrl, provider) {
   const resolver = new URL(provider.endpoint);
   resolver.searchParams.set("url", shareUrl.href);
   try {
-    const testQuota = resolver.hostname === "api.domainee.dev"
-      && ["/share/v/1CpziWwSht/", "/share/r/1AdJDwQJRD/", "/share/r/15bp5QPvqy/"].includes(shareUrl.pathname);
-    const response = testQuota ? new Response(null, { status: 429 }) : await fetch(resolver, {
+    const response = await fetch(resolver, {
       headers: { accept: "application/json" },
       redirect: "manual",
       signal: AbortSignal.timeout(5000),
