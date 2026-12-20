@@ -121,7 +121,7 @@ async function fetchPublicVideoPage(url, headers) {
       const embedUrl = new URL("https://graph.facebook.com/v27.0/oembed_video");
       embedUrl.searchParams.set("url", `https://fb.watch${url.pathname}`);
       const response = await fetch(embedUrl, {
-        redirect: "error",
+        redirect: "manual",
         headers: { accept: "application/json", "user-agent": headers["user-agent"] },
         signal: AbortSignal.timeout(8000),
       });
@@ -136,7 +136,9 @@ async function fetchPublicVideoPage(url, headers) {
       }
     } catch (embedError) {
       // If public metadata is unavailable, keep the original redirect error.
-      error.embedStatus = embedError?.name || "fetch-error";
+      error.embedStatus = error.embedStatus
+        ? `${error.embedStatus}-invalid-metadata`
+        : embedError?.name || "fetch-error";
     }
     if (!canonical) throw error;
     return fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers);
