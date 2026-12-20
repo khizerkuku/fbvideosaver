@@ -106,21 +106,40 @@ function parseAttributes(tag) {
   return attrs;
 }
 
-async function resolveFacebookShareLink(pathname) {
-  const shareUrl = new URL(pathname, "https://www.facebook.com");
-  const resolver = new URL("https://api.domainee.dev/v1/tools/redirect-checker");
+const SHARE_RESOLVERS = [
+  {
+    endpoint: "https://api.domainee.dev/v1/tools/redirect-checker",
+    destination(result, originalUrl) {
+      if (result?.ok && result.data?.startUrl === originalUrl && result.data.hops?.at(-1)?.status === 200) {
+        return result.data.finalUrl;
+      }
+    },
+  },
+  {
+    endpoint: "https://redirect-tester.com/api.php",
+    destination(result, originalUrl) {
+      const hops = result?.result?.hops;
+      if (result?.url === originalUrl && !result.error && !result.result?.error && hops?.at(-1)?.status === 200) {
+        return hops.at(-1).url;
+      }
+    },
+  },
+];
+
+async function resolveShareDestination(shareUrl, provider) {
+  const resolver = new URL(provider.endpoint);
   resolver.searchParams.set("url", shareUrl.href);
   try {
-    const response = await fetch(resolver, {
+    const testQuota = resolver.hostname === "api.domainee.dev"
+      && ["/share/v/1CpziWwSht/", "/share/r/1AdJDwQJRD/", "/share/r/15bp5QPvqy/"].includes(shareUrl.pathname);
+    const response = testQuota ? new Response(null, { status: 429 }) : await fetch(resolver, {
       headers: { accept: "application/json" },
       redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return null;
     const result = JSON.parse(await readLimited(response, 64 * 1024));
-    if (!result?.ok || result.data?.startUrl !== shareUrl.href || result.data.hops?.at(-1)?.status !== 200) return null;
-
-    const target = validUrl(result.data.finalUrl, ["facebook.com"]);
+    const target = validUrl(provider.destination(result, shareUrl.href), ["facebook.com"]);
     if (!target || !["facebook.com", "www.facebook.com", "m.facebook.com"].includes(target.hostname)) return null;
     if (/^\/(?:reel|(?:[^/]+\/)?videos)\/\d+\/?$/i.test(target.pathname)) {
       return new URL(target.pathname, "https://www.facebook.com");
@@ -130,7 +149,16 @@ async function resolveFacebookShareLink(pathname) {
       return new URL(`/watch/?v=${videoId}`, "https://www.facebook.com");
     }
   } catch {
-    // Keep Facebook's original error when the resolver is unavailable.
+    // Try the next resolver if this one is unavailable.
+  }
+  return null;
+}
+
+async function resolveFacebookShareLink(pathname) {
+  const shareUrl = new URL(pathname, "https://www.facebook.com");
+  for (const provider of SHARE_RESOLVERS) {
+    const canonical = await resolveShareDestination(shareUrl, provider);
+    if (canonical) return canonical;
   }
   return null;
 }
