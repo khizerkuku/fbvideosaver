@@ -151,15 +151,14 @@ function canonicalVideoUrl(value) {
   return null;
 }
 
-async function resolveShareDestination(shareUrl, provider, analytics, simulateQuota) {
+async function resolveShareDestination(shareUrl, provider, analytics) {
   const resolver = new URL(provider.endpoint);
   resolver.searchParams.set("url", shareUrl.href);
   const started = Date.now();
   const signal = AbortSignal.timeout(5000);
   let outcome = "error";
   try {
-    const response = simulateQuota && provider.name === "domainee"
-      ? new Response(null, { status: 429 }) : await fetch(resolver, {
+    const response = await fetch(resolver, {
       headers: { accept: "application/json" },
       redirect: "manual",
       signal,
@@ -186,10 +185,10 @@ async function shareCacheKey(shareUrl) {
   return new URL(`/api/share-cache/v1/${key}`, SITE_URL).href;
 }
 
-async function fetchShareVideoPage(url, headers, analytics, simulateQuota) {
+async function fetchShareVideoPage(url, headers, analytics) {
   const shareUrl = new URL(url.pathname.replace(/\/?$/, "/"), "https://www.facebook.com");
   const cacheKey = await shareCacheKey(shareUrl);
-  const cache = simulateQuota ? undefined : globalThis.caches?.default;
+  const cache = globalThis.caches?.default;
   let cachedUrl;
   try {
     const cached = await cache?.match(cacheKey);
@@ -209,7 +208,7 @@ async function fetchShareVideoPage(url, headers, analytics, simulateQuota) {
     }
     trackResolver(analytics, "cache", "stale");
   } else {
-    trackResolver(analytics, "cache", simulateQuota ? "test_bypass" : "miss");
+    trackResolver(analytics, "cache", "miss");
   }
 
   const started = Date.now();
@@ -222,10 +221,10 @@ async function fetchShareVideoPage(url, headers, analytics, simulateQuota) {
     trackResolver(analytics, "facebook", ["facebook_login_required", "redirect_loop"].includes(error?.code) ? error.code : "error", started);
     if (!["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
     for (const provider of SHARE_RESOLVERS) {
-      const canonical = await resolveShareDestination(shareUrl, provider, analytics, simulateQuota);
+      const canonical = await resolveShareDestination(shareUrl, provider, analytics);
       if (!canonical) continue;
       const page = await readVideoPage(await fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers));
-      return simulateQuota ? { page, cacheStatus: "BYPASS" } : { page, cacheKey, canonical, cacheStatus: "MISS" };
+      return { page, cacheKey, canonical, cacheStatus: "MISS" };
     }
     trackResolver(analytics, "share", "unresolved");
     throw error;
@@ -336,10 +335,8 @@ async function resolveVideo(request, env, ctx) {
       accept: "text/html,application/xhtml+xml",
     };
     const isShareLink = SHARE_HOSTS.includes(pageUrl.hostname) && /^\/share\/[vr]\/[a-z0-9]+\/?$/i.test(pageUrl.pathname);
-    const simulateQuota = request.headers.get("x-resolver-quota-test") === "quota-check-6f9556d"
-      && ["/share/v/1CpziWwSht/", "/share/r/1AdJDwQJRD/", "/share/r/15bp5QPvqy/"].includes(pageUrl.pathname);
     const result = isShareLink
-      ? await fetchShareVideoPage(pageUrl, headers, env.RESOLVER_HEALTH, simulateQuota)
+      ? await fetchShareVideoPage(pageUrl, headers, env.RESOLVER_HEALTH)
       : { page: await readVideoPage(await fetchPublicVideoPage(pageUrl, headers)) };
     if (!result.page) {
       return json({ error: "Facebook did not provide a public video page. Check that the video is public and still available." }, 422);
