@@ -4,7 +4,8 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-05",
   "analytics_engine_datasets": [
-    { "binding": "DOWNLOAD_ANALYTICS", "dataset": "download_events" }
+    { "binding": "DOWNLOAD_ANALYTICS", "dataset": "download_events" },
+    { "binding": "RESOLVER_HEALTH", "dataset": "resolver_health" }
   ],
   "build": {
     "command": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist', {recursive:true}); fs.cpSync('guide-images', 'dist/guide-images', {recursive:true}); fs.cpSync('guides', 'dist/guides', {recursive:true})\""

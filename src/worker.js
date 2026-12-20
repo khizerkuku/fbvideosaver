@@ -2,6 +2,8 @@ const PAGE_HOSTS = ["facebook.com", "fb.watch"];
 const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
 const SITE_URL = "https://fbvid.download/";
+const SHARE_CACHE_TTL = 6 * 60 * 60;
+const SHARE_HOSTS = ["facebook.com", "www.facebook.com", "m.facebook.com"];
 const DOWNLOAD_EVENTS = new Set([
   "get_video", "success", "error_invalid_link", "error_unavailable",
   "error_service", "download_click",
@@ -108,6 +110,7 @@ function parseAttributes(tag) {
 
 const SHARE_RESOLVERS = [
   {
+    name: "domainee",
     endpoint: "https://api.domainee.dev/v1/tools/redirect-checker",
     destination(result, originalUrl) {
       if (result?.ok && result.data?.startUrl === originalUrl && result.data.hops?.at(-1)?.status === 200) {
@@ -116,6 +119,7 @@ const SHARE_RESOLVERS = [
     },
   },
   {
+    name: "redirect_tester",
     endpoint: "https://redirect-tester.com/api.php",
     destination(result, originalUrl) {
       const hops = result?.result?.hops;
@@ -126,39 +130,105 @@ const SHARE_RESOLVERS = [
   },
 ];
 
-async function resolveShareDestination(shareUrl, provider) {
-  const resolver = new URL(provider.endpoint);
-  resolver.searchParams.set("url", shareUrl.href);
+function trackResolver(analytics, source, outcome, started = Date.now()) {
   try {
-    const response = await fetch(resolver, {
-      headers: { accept: "application/json" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return null;
-    const result = JSON.parse(await readLimited(response, 64 * 1024));
-    const target = validUrl(provider.destination(result, shareUrl.href), ["facebook.com"]);
-    if (!target || !["facebook.com", "www.facebook.com", "m.facebook.com"].includes(target.hostname)) return null;
-    if (/^\/(?:reel|(?:[^/]+\/)?videos)\/\d+\/?$/i.test(target.pathname)) {
-      return new URL(target.pathname, "https://www.facebook.com");
-    }
-    const videoId = target.searchParams.get("v");
-    if (/^\/watch\/?$/i.test(target.pathname) && /^\d+$/.test(videoId || "")) {
-      return new URL(`/watch/?v=${videoId}`, "https://www.facebook.com");
-    }
+    analytics?.writeDataPoint({ indexes: [source], blobs: [source, outcome], doubles: [Date.now() - started] });
   } catch {
-    // Try the next resolver if this one is unavailable.
+    // Analytics must not interrupt downloads.
+  }
+}
+
+function canonicalVideoUrl(value) {
+  const target = validUrl(value, ["facebook.com"]);
+  if (!target || !SHARE_HOSTS.includes(target.hostname)) return null;
+  if (/^\/(?:reel|(?:[^/]+\/)?videos)\/\d+\/?$/i.test(target.pathname)) {
+    return new URL(target.pathname, "https://www.facebook.com");
+  }
+  const videoId = target.searchParams.get("v");
+  if (/^\/watch\/?$/i.test(target.pathname) && /^\d+$/.test(videoId || "")) {
+    return new URL(`/watch/?v=${videoId}`, "https://www.facebook.com");
   }
   return null;
 }
 
-async function resolveFacebookShareLink(pathname) {
-  const shareUrl = new URL(pathname, "https://www.facebook.com");
-  for (const provider of SHARE_RESOLVERS) {
-    const canonical = await resolveShareDestination(shareUrl, provider);
-    if (canonical) return canonical;
+async function resolveShareDestination(shareUrl, provider, analytics) {
+  const resolver = new URL(provider.endpoint);
+  resolver.searchParams.set("url", shareUrl.href);
+  const started = Date.now();
+  const signal = AbortSignal.timeout(5000);
+  let outcome = "error";
+  try {
+    const response = await fetch(resolver, {
+      headers: { accept: "application/json" },
+      redirect: "manual",
+      signal,
+    });
+    if (!response.ok) {
+      outcome = response.status === 429 ? "rate_limited" : "http_error";
+      return null;
+    }
+    const result = JSON.parse(await readLimited(response, 64 * 1024));
+    const canonical = canonicalVideoUrl(provider.destination(result, shareUrl.href));
+    outcome = canonical ? "success" : "no_destination";
+    return canonical;
+  } catch {
+    if (signal.aborted) outcome = "timeout";
+    return null;
+  } finally {
+    trackResolver(analytics, provider.name, outcome, started);
   }
-  return null;
+}
+
+async function shareCacheKey(shareUrl) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(shareUrl.pathname));
+  const key = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return new URL(`/api/share-cache/v1/${key}`, SITE_URL).href;
+}
+
+async function fetchShareVideoPage(url, headers, analytics) {
+  const shareUrl = new URL(url.pathname.replace(/\/?$/, "/"), "https://www.facebook.com");
+  const cacheKey = await shareCacheKey(shareUrl);
+  const cache = globalThis.caches?.default;
+  let cachedUrl;
+  try {
+    const cached = await cache?.match(cacheKey);
+    if (cached) cachedUrl = canonicalVideoUrl(await cached.text());
+  } catch {
+    // Continue with normal resolution if the edge cache is unavailable.
+  }
+  if (cachedUrl) {
+    try {
+      const page = await readVideoPage(await fetchFollowingAllowedRedirects(cachedUrl, PAGE_HOSTS, headers));
+      if (page && Object.values(page.candidates).some((urls) => urls.length)) {
+        trackResolver(analytics, "cache", "hit");
+        return { page, cacheStatus: "HIT" };
+      }
+    } catch {
+      // Refresh stale mappings through the regular share resolution path.
+    }
+    trackResolver(analytics, "cache", "stale");
+  } else {
+    trackResolver(analytics, "cache", "miss");
+  }
+
+  const started = Date.now();
+  try {
+    const response = await fetchFollowingAllowedRedirects(url, PAGE_HOSTS, headers);
+    const page = await readVideoPage(response);
+    trackResolver(analytics, "facebook", page && Object.values(page.candidates).some((urls) => urls.length) ? "success" : "no_video", started);
+    return { page, cacheKey, canonical: canonicalVideoUrl(response.url), cacheStatus: "MISS" };
+  } catch (error) {
+    trackResolver(analytics, "facebook", ["facebook_login_required", "redirect_loop"].includes(error?.code) ? error.code : "error", started);
+    if (!["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
+    for (const provider of SHARE_RESOLVERS) {
+      const canonical = await resolveShareDestination(shareUrl, provider, analytics);
+      if (!canonical) continue;
+      const page = await readVideoPage(await fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers));
+      return { page, cacheKey, canonical, cacheStatus: "MISS" };
+    }
+    trackResolver(analytics, "share", "unresolved");
+    throw error;
+  }
 }
 
 async function fetchPublicVideoPage(url, headers) {
@@ -166,13 +236,6 @@ async function fetchPublicVideoPage(url, headers) {
     return await fetchFollowingAllowedRedirects(url, PAGE_HOSTS, headers);
   } catch (error) {
     if (!["facebook_login_required", "redirect_loop"].includes(error?.code)) throw error;
-    const isShareLink = ["facebook.com", "www.facebook.com", "m.facebook.com"].includes(url.hostname)
-      && /^\/share\/[vr]\/[a-z0-9]+\/?$/i.test(url.pathname);
-    if (isShareLink) {
-      const canonical = await resolveFacebookShareLink(url.pathname);
-      if (!canonical) throw error;
-      return fetchFollowingAllowedRedirects(canonical, PAGE_HOSTS, headers);
-    }
     const isShortLink = ["fb.watch", "www.fb.watch"].includes(url.hostname)
       && /^\/[a-z0-9_-]+\/?$/i.test(url.pathname);
     if (!isShortLink) throw error;
@@ -248,7 +311,12 @@ function resolveCandidates(html) {
   return { title, thumbnailUrl, candidates };
 }
 
-async function resolveVideo(request) {
+async function readVideoPage(response) {
+  if (!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return null;
+  return resolveCandidates(await readLimited(response, PAGE_LIMIT));
+}
+
+async function resolveVideo(request, env, ctx) {
   let payload;
   try {
     payload = await request.json();
@@ -262,15 +330,18 @@ async function resolveVideo(request) {
   }
 
   try {
-    const response = await fetchPublicVideoPage(pageUrl, {
+    const headers = {
       "user-agent": "Mozilla/5.0 (compatible; FBVideoSaver/1.0)",
       accept: "text/html,application/xhtml+xml",
-    });
-    if (!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) {
+    };
+    const isShareLink = SHARE_HOSTS.includes(pageUrl.hostname) && /^\/share\/[vr]\/[a-z0-9]+\/?$/i.test(pageUrl.pathname);
+    const result = isShareLink
+      ? await fetchShareVideoPage(pageUrl, headers, env.RESOLVER_HEALTH)
+      : { page: await readVideoPage(await fetchPublicVideoPage(pageUrl, headers)) };
+    if (!result.page) {
       return json({ error: "Facebook did not provide a public video page. Check that the video is public and still available." }, 422);
     }
-    const html = await readLimited(response, PAGE_LIMIT);
-    const { title, thumbnailUrl, candidates } = resolveCandidates(html);
+    const { title, thumbnailUrl, candidates } = result.page;
     const hd = candidates.hd[0];
     const sd = candidates.sd[0];
     const automatic = candidates.auto[0];
@@ -283,7 +354,13 @@ async function resolveVideo(request) {
     const downloadUrl = new URL("/api/download", request.url);
     downloadUrl.searchParams.set("media", chosen[0]);
     downloadUrl.searchParams.set("quality", chosen[1].toLowerCase());
-    return json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
+    if (result.canonical && globalThis.caches?.default) {
+      const entry = new Response(result.canonical.href, { headers: { "cache-control": `public, max-age=${SHARE_CACHE_TTL}` } });
+      ctx.waitUntil(caches.default.put(result.cacheKey, entry).catch(() => {}));
+    }
+    const output = json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
+    if (result.cacheStatus) output.headers.set("x-share-cache", result.cacheStatus);
+    return output;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not reach Facebook right now.";
     if (["facebook_login_required", "redirect_loop"].includes(error?.code)) {
@@ -330,7 +407,7 @@ async function downloadVideo(request) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/analytics/")) {
       const event = url.pathname.slice("/api/analytics/".length);
@@ -364,7 +441,7 @@ export default {
     }
     if (url.pathname === "/api/resolve") {
       if (request.method !== "POST") return json({ error: "Use POST to resolve a Facebook video." }, 405);
-      return resolveVideo(request);
+      return resolveVideo(request, env, ctx);
     }
     if (url.pathname === "/api/download") return downloadVideo(request);
     return env.ASSETS.fetch(request);
