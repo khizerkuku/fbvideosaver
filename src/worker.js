@@ -10,6 +10,7 @@ const DOWNLOAD_EVENTS = new Set([
   "get_video", "success", "error_invalid_link", "error_unavailable",
   "error_service", "download_click",
   "error_link_empty", "error_link_format", "error_link_unsupported", "error_link_missing_video",
+  "review_star_1", "review_star_2", "review_star_3", "review_star_4", "review_star_5",
 ]);
 
 function hostIsAllowed(hostname, roots) {

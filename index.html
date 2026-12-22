@@ -82,6 +82,12 @@
     .search-history li + li{margin-top:6px}
     .search-history li button{width:100%;text-align:left;overflow-wrap:anywhere}
     .download-link{display:inline-block;padding:12px 18px;font-size:14px}
+    .download-rating{margin:12px 0 0;padding:0;border:0;min-width:0}
+    .download-rating legend{font-weight:650;margin-bottom:6px}
+    .download-stars{display:flex;flex-wrap:wrap;gap:5px}
+    .download-stars button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--green);font-size:22px;cursor:pointer}
+    .download-stars button:hover,.download-stars button:focus-visible{border-color:currentColor}
+    .download-feedback p{margin:8px 0;font-size:14px}
     .guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
     .guide-card h3{margin-top:0}
     .guide-card li{margin-bottom:10px;line-height:1.55}
@@ -184,6 +190,7 @@
         </form>
         <div class="result" id="result" role="status" aria-live="polite"></div>
         <div class="result" id="preview" aria-live="polite"></div>
+        <div class="download-feedback" id="downloadFeedback"></div>
         <details class="search-history" id="searchHistory" hidden>
           <summary>Recent searches</summary>
           <ul id="searchHistoryList"></ul>
@@ -337,7 +344,7 @@
           </article>
           <article class="card" id="privacy">
             <h3>Privacy</h3>
-            <p>Your link is sent to our server to find the public Facebook video. We count anonymous attempts, results, errors, and download clicks. Those analytics do not include Facebook links, video titles, or visitor identifiers.</p>
+            <p>Your link is sent to our server to find the public Facebook video. We count anonymous attempts, results, errors, download clicks, and star ratings. Those analytics do not include Facebook links, video titles, or visitor identifiers. Email feedback opens a draft in your email app.</p>
             <p>If a Facebook share link cannot be opened directly, we send its share path to <a href="https://domainee.dev/free-apis/redirect-checker" rel="noopener noreferrer">Domainee</a> or, if needed, <a href="https://redirect-tester.com/api/" rel="noopener noreferrer">Redirect Tester</a> to find the original public video address.</p>
             <p>We cache the original public video address at Cloudflare for up to six hours to speed up repeat requests. Resolver health analytics record only the source, outcome, and timing.</p>
             <p>Recent searches are stored in this browser so you can reuse a link. You can remove them using Clear history.</p>
@@ -367,11 +374,13 @@
 
   <script type="module">
     import { parseFacebookLink } from '/facebook-link.mjs';
+    import { createDownloadFeedback } from '/download-feedback.mjs';
 
     const form = document.getElementById('downloader');
     const input = document.getElementById('videoUrl');
     const result = document.getElementById('result');
     const preview = document.getElementById('preview');
+    const feedback = createDownloadFeedback(document.getElementById('downloadFeedback'));
     const pasteBtn = document.getElementById('pasteBtn');
     const clearBtn = document.getElementById('clearBtn');
     const qualitySelect = document.getElementById('quality');
@@ -453,6 +462,7 @@
     }
 
     function resetMessages() {
+      feedback.reset();
       result.className = 'result';
       result.textContent = '';
       preview.className = 'result';
@@ -516,6 +526,7 @@
         result.classList.add('show', 'error');
         trackDownloadEvent('error_invalid_link');
         trackDownloadEvent(code);
+        feedback.reportIssue('Link validation');
         return;
       }
 
@@ -542,6 +553,7 @@
           if (response.status === 422) failureEvent = 'error_unavailable';
           if (response.status === 400) failureEvent = 'error_invalid_link';
           trackDownloadEvent(failureEvent);
+          feedback.reportIssue(response.status === 422 ? 'Video unavailable' : 'Video lookup');
           result.textContent = data.error || 'Could not find a downloadable video.';
           result.classList.add('error');
           if (data.code === 'redirect_loop') {
@@ -564,7 +576,10 @@
         download.href = data.downloadUrl;
         download.textContent = 'Download video ↓';
         download.setAttribute('aria-label', `Download video in ${data.quality} quality`);
-        download.addEventListener('click', () => trackDownloadEvent('download_click'));
+        download.addEventListener('click', () => {
+          trackDownloadEvent('download_click');
+          feedback.showRating();
+        });
         preview.replaceChildren(message, download);
         if (data.thumbnailUrl) {
           const thumbnail = document.createElement('img');
@@ -582,6 +597,7 @@
         trackDownloadEvent('success');
       } catch (error) {
         trackDownloadEvent(failureEvent);
+        feedback.reportIssue('Video lookup');
         result.textContent = error instanceof Error ? error.message : 'Could not reach the download service. Please try again.';
         result.classList.add('error');
       } finally {

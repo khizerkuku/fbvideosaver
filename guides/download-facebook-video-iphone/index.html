@@ -44,6 +44,12 @@
     button:disabled { opacity: .65; }
     #status, #quality-note { margin: 8px 0; }
     [hidden] { display: none !important; }
+    .download-rating { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
+    .download-rating legend { font-weight: 650; margin-bottom: 6px; }
+    .download-stars { display: flex; flex-wrap: wrap; gap: 5px; }
+    .download-stars button { width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); background: transparent; color: var(--link); font-size: 22px; }
+    .download-stars button:hover, .download-stars button:focus-visible { border-color: currentColor; }
+    .download-feedback p { margin: 8px 0; }
     .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
     figure { margin: 0; }
     figure img { width: 100%; max-width: 320px; height: auto; border: 1px solid var(--line); border-radius: 12px; }
@@ -76,6 +82,7 @@
         <button type="submit">Get video</button>
         <p id="status" role="status"></p>
         <a id="download" class="button" hidden>Download video</a>
+        <div class="download-feedback" id="download-feedback"></div>
       </form>
       <p><a href="/#downloader">Open the homepage downloader</a></p>
       <h2>Copy the video link and save the MP4</h2>
@@ -104,12 +111,14 @@
   <footer><a href="/">Back to FB Video Saver</a> · <a href="/#privacy">Privacy</a></footer>
   <script type="module">
     import { parseFacebookLink } from '/facebook-link.mjs';
+    import { createDownloadFeedback } from '/download-feedback.mjs';
 
     const form = document.getElementById('downloader');
     const input = document.getElementById('video-url');
     const quality = document.getElementById('quality');
     const status = document.getElementById('status');
     const download = document.getElementById('download');
+    const feedback = createDownloadFeedback(document.getElementById('download-feedback'));
     const submit = form.querySelector('button');
     const themeToggle = document.getElementById('theme-toggle');
     const root = document.documentElement;
@@ -131,10 +140,14 @@
       fetch('/api/analytics/' + event, { method: 'POST', keepalive: true, credentials: 'omit' }).catch(() => {});
     }
 
-    download.addEventListener('click', () => track('download_click'));
+    download.addEventListener('click', () => {
+      track('download_click');
+      feedback.showRating();
+    });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (submit.disabled) return;
+      feedback.reset();
       track('get_video');
       const { url, error, code } = parseFacebookLink(input.value);
       download.hidden = true;
@@ -142,6 +155,7 @@
         status.textContent = error;
         track('error_invalid_link');
         track(code);
+        feedback.reportIssue('Link validation');
         return;
       }
       submit.disabled = true;
@@ -159,6 +173,7 @@
         if (!response.ok) {
           if (response.status === 400) failure = 'error_invalid_link';
           if (response.status === 422) failure = 'error_unavailable';
+          feedback.reportIssue(response.status === 422 ? 'Video unavailable' : 'Video lookup');
           status.textContent = result.error || 'The video could not be downloaded.';
           if (result.code === 'redirect_loop') {
             const original = url;
@@ -184,6 +199,7 @@
       } catch {
         status.textContent = 'Could not check the video right now. Please try again.';
         track(failure);
+        feedback.reportIssue('Video lookup');
       } finally {
         submit.disabled = false;
         input.readOnly = false;
@@ -191,6 +207,7 @@
       }
     });
     input.addEventListener('input', () => {
+      feedback.reset();
       download.hidden = true;
       status.textContent = '';
     });
