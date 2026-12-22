@@ -66,7 +66,7 @@
       <p>Copy a public Facebook video or Reel link, open this page in Safari, and paste the link below. If a download is available, save the MP4 and open it from Safari Downloads or the Files app.</p>
       <form id="downloader">
         <label for="video-url">Facebook video or Reel link</label>
-        <input id="video-url" type="url" inputmode="url" autocomplete="off" maxlength="4096" placeholder="https://www.facebook.com/…" required>
+        <input id="video-url" type="text" inputmode="url" autocomplete="off" placeholder="https://www.facebook.com/…">
         <label for="quality">Video quality</label>
         <select id="quality">
           <option value="auto">Best available</option>
@@ -102,7 +102,9 @@
     </article>
   </main>
   <footer><a href="/">Back to FB Video Saver</a> · <a href="/#privacy">Privacy</a></footer>
-  <script>
+  <script type="module">
+    import { parseFacebookLink } from '/facebook-link.mjs';
+
     const form = document.getElementById('downloader');
     const input = document.getElementById('video-url');
     const quality = document.getElementById('quality');
@@ -129,23 +131,29 @@
       fetch('/api/analytics/' + event, { method: 'POST', keepalive: true, credentials: 'omit' }).catch(() => {});
     }
 
-    submit.addEventListener('click', () => track('get_video'));
-    input.addEventListener('invalid', () => track('error_invalid_link'));
     download.addEventListener('click', () => track('download_click'));
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (submit.disabled) return;
+      track('get_video');
+      const { url, error, code } = parseFacebookLink(input.value);
+      download.hidden = true;
+      if (!url) {
+        status.textContent = error;
+        track('error_invalid_link');
+        track(code);
+        return;
+      }
       submit.disabled = true;
       input.readOnly = true;
       quality.disabled = true;
-      download.hidden = true;
       status.textContent = 'Checking the video link…';
       let failure = 'error_service';
       try {
         const response = await fetch('/api/resolve', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ url: input.value.trim(), quality: quality.value })
+          body: JSON.stringify({ url: url.href, quality: quality.value })
         });
         const result = await response.json();
         if (!response.ok) {
@@ -153,7 +161,7 @@
           if (response.status === 422) failure = 'error_unavailable';
           status.textContent = result.error || 'The video could not be downloaded.';
           if (result.code === 'redirect_loop') {
-            const original = new URL(input.value.trim());
+            const original = url;
             if (original.protocol === 'https:' && !original.username && !original.password) {
               const openLink = document.createElement('a');
               openLink.href = original.href;

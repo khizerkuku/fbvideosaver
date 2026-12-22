@@ -8,7 +8,7 @@
     { "binding": "RESOLVER_HEALTH", "dataset": "resolver_health" }
   ],
   "build": {
-    "command": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist', {recursive:true}); fs.cpSync('guide-images', 'dist/guide-images', {recursive:true}); fs.cpSync('guides', 'dist/guides', {recursive:true})\""
+    "command": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist', {recursive:true}); fs.cpSync('guide-images', 'dist/guide-images', {recursive:true}); fs.cpSync('guides', 'dist/guides', {recursive:true}); fs.copyFileSync('src/facebook-link.mjs', 'dist/facebook-link.mjs')\""
   },
   "assets": {
     "directory": "./dist",

@@ -171,7 +171,7 @@
               <path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7"/>
               <path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/>
             </svg>
-            <input id="videoUrl" type="url" placeholder="Paste Facebook video link here…" aria-label="Facebook video link" autocomplete="off" required>
+            <input id="videoUrl" type="text" inputmode="url" placeholder="Paste Facebook video link here…" aria-label="Facebook video link" autocomplete="off">
             <button class="mini-btn" id="clearBtn" type="button" aria-label="Clear link" hidden>Clear</button>
             <button class="mini-btn" id="pasteBtn" type="button">Paste</button>
           </label>
@@ -365,7 +365,9 @@
     </div>
   </footer>
 
-  <script>
+  <script type="module">
+    import { parseFacebookLink } from '/facebook-link.mjs';
+
     const form = document.getElementById('downloader');
     const input = document.getElementById('videoUrl');
     const result = document.getElementById('result');
@@ -376,7 +378,6 @@
     const themeToggle = document.getElementById('themeToggle');
     const themeMeta = document.querySelector('meta[name="theme-color"]');
 
-    const allowedHosts = ['facebook.com', 'm.facebook.com', 'fb.watch', 'web.facebook.com', 'l.facebook.com'];
     const historyKey = 'fb-saver-search-history';
     const historyLimit = 10;
     const searchHistory = document.getElementById('searchHistory');
@@ -504,39 +505,17 @@
     }
 
     const submitButton = form.querySelector('button[type="submit"]');
-    submitButton.addEventListener('click', () => trackDownloadEvent('get_video'));
-    input.addEventListener('invalid', () => trackDownloadEvent('error_invalid_link'));
-
     form.addEventListener('submit', async e => {
       e.preventDefault();
+      if (submitButton.disabled) return;
+      trackDownloadEvent('get_video');
       resetMessages();
-      let u;
-      try {
-        u = new URL(input.value.trim());
-      } catch {
-        result.textContent = 'Please paste a valid Facebook video link.';
+      const { url: u, error, code } = parseFacebookLink(input.value);
+      if (!u) {
+        result.textContent = error;
         result.classList.add('show', 'error');
         trackDownloadEvent('error_invalid_link');
-        return;
-      }
-      if (!['http:', 'https:'].includes(u.protocol)) {
-        result.textContent = 'Please use a valid http:// or https:// Facebook link.';
-        result.classList.add('show', 'error');
-        trackDownloadEvent('error_invalid_link');
-        return;
-      }
-      const host = u.hostname.toLowerCase().replace(/^www\./, '');
-      if (!allowedHosts.includes(host)) {
-        result.textContent = 'Unsupported link. Use a Facebook video, Reel, or fb.watch link. Private or removed videos may be unavailable.';
-        result.classList.add('show', 'error');
-        trackDownloadEvent('error_invalid_link');
-        return;
-      }
-      const hasPathOrQuery = (u.pathname && u.pathname !== '/') || u.search.length > 1;
-      if (!hasPathOrQuery) {
-        result.textContent = 'Please paste a specific Facebook video, Reel, or fb.watch link (not just the homepage).';
-        result.classList.add('show', 'error');
-        trackDownloadEvent('error_invalid_link');
+        trackDownloadEvent(code);
         return;
       }
 

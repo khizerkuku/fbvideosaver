@@ -1,3 +1,5 @@
+import { parseFacebookLink } from "./facebook-link.mjs";
+
 const PAGE_HOSTS = ["facebook.com", "fb.watch"];
 const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
@@ -7,6 +9,7 @@ const SHARE_HOSTS = ["facebook.com", "www.facebook.com", "m.facebook.com"];
 const DOWNLOAD_EVENTS = new Set([
   "get_video", "success", "error_invalid_link", "error_unavailable",
   "error_service", "download_click",
+  "error_link_empty", "error_link_format", "error_link_unsupported", "error_link_missing_video",
 ]);
 
 function hostIsAllowed(hostname, roots) {
@@ -323,11 +326,8 @@ async function resolveVideo(request, env, ctx) {
   } catch {
     return json({ error: "Send a JSON body containing a Facebook video URL." }, 400);
   }
-  if (!payload || typeof payload.url !== "string" || payload.url.length > 4096) return json({ error: "Please enter a valid Facebook video link." }, 400);
-  const pageUrl = validUrl(payload.url.trim(), PAGE_HOSTS);
-  if (!pageUrl || pageUrl.hostname === "facebook.com" && pageUrl.pathname === "/") {
-    return json({ error: "Please enter a specific public Facebook video, Reel, or fb.watch link." }, 400);
-  }
+  const { url: pageUrl, error: linkError, code: linkCode } = parseFacebookLink(payload?.url);
+  if (!pageUrl) return json({ error: linkError, code: linkCode }, 400);
 
   try {
     const headers = {
