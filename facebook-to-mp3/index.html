@@ -7,45 +7,98 @@
   <title>Facebook to MP3 | FB Video Saver</title>
   <meta name="description" content="Save audio from supported public Facebook videos and Reels as an MP3. Paste a Facebook link and convert the audio in your browser.">
   <link rel="canonical" href="https://fbvid.download/facebook-to-mp3/">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("fb-saver-theme") || "light"; } catch {}</script>
   <style>
-    :root { color-scheme: light; font: 100%/1.6 system-ui, sans-serif; color: #14252b; background: #f5fafb; --card: #fff; --border: #dce8ec; --link: #146b82; }
-    @media (prefers-color-scheme: dark) {
-      :root { color-scheme: dark; color: #e9f5f7; background: #11191b; --card: #182527; --border: #486368; --link: #9be3f2; }
+    :root{color-scheme:light;--green:#187f9b;--green-hover:#146b82;--deep:#164c61;--lime:#d9f0f4;--ink:#14252b;--muted:#5c7076;--line:#dce8ec;--bg:#f5fafb}
+    [data-theme='dark']{color-scheme:dark;--green:#47b3c8;--green-hover:#5bc2d6;--deep:#b8e4ec;--lime:#15333a;--ink:#eef5f6;--muted:#9fb2b6;--line:#26393e;--bg:#11191b}
+    [data-theme='dark'] .tool{background:#162225}
+    [data-theme='dark'] .hero{background:radial-gradient(ellipse at 50% 15%,#132b31 0,transparent 58%)}
+    [data-theme='dark'] .btn{color:#0b1a1e}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    a{color:inherit;text-decoration:none}
+    .wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+    .nav{height:76px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.5px}
+    .logo{width:38px;height:38px;border-radius:13px;background:linear-gradient(145deg,#249cb3,#176883);display:grid;place-items:center;color:#fff;box-shadow:0 7px 18px #187f9b38;position:relative}
+    .logo svg{width:23px;height:23px;display:block}
+    .navlinks{display:flex;align-items:center;gap:26px;color:var(--muted);font-size:14px;font-weight:600}
+    .navlinks a:hover{color:var(--green)}
+    .hero{padding:74px 0 65px;text-align:center;background:radial-gradient(ellipse at 50% 15%,#e2f3f6 0,transparent 58%)}
+    h1{font-size:clamp(38px,6vw,64px);line-height:1.04;letter-spacing:-3px;margin:22px auto 16px;max-width:780px}
+    .sub{color:var(--muted);font-size:17px;line-height:1.7;max-width:620px;margin:0 auto}
+    .tool{max-width:760px;margin:34px auto 0;padding:9px;display:flex;gap:9px;background:#fff;border:1px solid var(--line);border-radius:17px;box-shadow:0 18px 55px #187f9b14}
+    .themebtn{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:9px 12px;cursor:pointer;font:600 12px inherit;transition:border-color .15s}
+    .themebtn:hover{border-color:var(--green)}
+    .inputbox{display:flex;align-items:center;gap:8px;flex:1;padding:0 13px;min-width:0}
+    .inputbox svg{color:var(--muted);flex:none}
+    .inputbox input{border:0;outline:0;width:100%;font:inherit;font-size:15px;color:var(--ink);min-width:0;background:transparent}
+    .inputbox input::placeholder{color:#8a9ca0}
+    .btn{border:0;border-radius:12px;background:var(--green);color:#fff;padding:16px 25px;font:700 15px inherit;cursor:pointer;white-space:nowrap;box-shadow:0 6px 15px #187f9b2b;transition:background .15s,transform .15s}
+    .btn:hover{background:var(--green-hover);transform:translateY(-1px)}
+    .hint{font-size:12px;color:var(--muted);margin-top:13px}
+    .themebtn,.btn{font-family:inherit;font-weight:700}
+    .tool:focus-within{border-color:var(--green)}
+    .inputbox input{font-size:16px;min-height:48px}
+    .btn:disabled{opacity:.68;cursor:wait;transform:none}
+    .download{display:inline-block;margin-top:12px}
+    #status{margin:14px auto 0;color:var(--deep);font-size:14px}
+    #status:empty,[hidden]{display:none!important}
+    .instructions{max-width:760px;margin:0 auto;padding:36px 0;color:var(--muted);line-height:1.7}
+    .instructions h2{color:var(--ink);line-height:1.2;margin-top:0}
+    .instructions a{color:var(--deep);text-decoration:underline;text-underline-offset:.18em}
+    @media(max-width:600px){
+      .wrap{width:min(100% - 28px,1120px)}
+      .nav{height:auto;min-height:66px;flex-wrap:wrap;gap:8px;padding:10px 0}
+      .navlinks{gap:8px 12px;flex-wrap:wrap;font-size:12px}
+      .hero{padding:58px 0 50px}h1{letter-spacing:-2px}.sub{font-size:15px}
+      .tool{flex-direction:column;padding:8px;border-radius:15px}.tool .btn{width:100%;padding:15px}
     }
-    body { max-width: 720px; margin: auto; padding: 20px; }
-    a { color: var(--link); }
-    h1 { font-size: clamp(2.4rem, 7vw, 4.2rem); line-height: 1.1; margin: 40px 0 12px; letter-spacing: -.04em; }
-    h2 { line-height: 1.25; }
-    form { padding: clamp(16px, 4vw, 28px); border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
-    label { display: block; font-weight: 650; }
-    input { box-sizing: border-box; width: 100%; margin: 8px 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
-    button, .download { display: inline-block; padding: 11px 18px; border: 0; border-radius: 8px; background: #146b82; color: white; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
-    button:disabled { opacity: .65; cursor: wait; }
-    [hidden] { display: none !important; }
-    #status:empty { display: none; }
+    @media(prefers-reduced-motion:reduce){.btn,.themebtn{transition:none}.btn:hover{transform:none}}
   </style>
 </head>
 <body>
-  <header><a href="/">FB Video Saver</a></header>
+  <header class="wrap nav">
+    <a class="brand" href="/"><span class="logo" aria-label="FB Video Saver logo">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 6.7A2.7 2.7 0 0 1 7.7 4h8.6A2.7 2.7 0 0 1 19 6.7v5.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="m10 7.7 5 3.1-5 3.1V7.7Z" fill="currentColor"/>
+          <path d="M17 12.5v7m-3-3 3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span> FB Video Saver</a>
+    <nav class="navlinks" aria-label="Primary navigation">
+      <a href="/#downloader">MP4 Downloader</a>
+      <button class="themebtn" id="mp3-theme" type="button" aria-label="Switch to dark theme">☾ Dark</button>
+    </nav>
+  </header>
   <main>
-    <h1>Facebook to MP3</h1>
-    <p>Paste the link to a public Facebook video or Reel to save its audio as MP3.</p>
-    <form>
-      <label for="video-link">Facebook video or Reel link</label>
-      <input id="video-link" name="link" type="text" inputmode="url" autocomplete="off" placeholder="Paste Facebook link">
-      <button type="submit">Convert to MP3</button>
-      <p id="status" role="status"></p>
-      <a id="download" class="download" download="facebook-audio.mp3" hidden>Download MP3</a>
-    </form>
+    <section class="hero">
+      <div class="wrap">
+        <h1>Facebook to MP3</h1>
+        <p class="sub">Paste a public Facebook video or Reel link to save its audio as MP3.</p>
+        <form class="tool">
+          <label class="inputbox">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/></svg>
+            <input id="video-link" name="link" type="text" inputmode="url" autocomplete="off" aria-label="Facebook video or Reel link" placeholder="Paste Facebook link">
+          </label>
+          <button class="btn" type="submit">Convert to MP3</button>
+        </form>
+        <p id="status" role="status"></p>
+        <a id="download" class="btn download" download="facebook-audio.mp3" hidden>Download MP3</a>
+        <p class="hint">Supports compatible public videos up to five minutes and 32 MB.</p>
+      </div>
+    </section>
+    <section class="wrap instructions">
     <h2>How to save audio from Facebook</h2>
     <ol>
       <li>Open the public video or Reel and choose <strong>Share → Copy link</strong>.</li>
       <li>Paste the link and select <strong>Convert to MP3</strong>.</li>
       <li>Once the audio is ready, select <strong>Download MP3</strong>.</li>
     </ol>
-    <p>Conversion runs in your browser. It supports compatible videos up to five minutes and 32 MB. Save audio only when you own it or have permission to download it.</p>
+    <p>Conversion runs in your browser. Save audio only when you own it or have permission to download it.</p>
     <p><a href="/#downloader">Download the video as MP4</a> · <a href="/guides/facebook-video-link-not-working/">Fix a Facebook link</a> · <a href="/#privacy">Privacy</a></p>
     <p>MP3 encoding uses <a href="https://github.com/shijinyu/lamejs">LAME.js</a>.</p>
+    </section>
   </main>
   <script type="module" src="./convert.mjs"></script>
 </body>

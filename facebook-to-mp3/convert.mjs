@@ -9,6 +9,20 @@ const status = document.getElementById('status');
 const download = document.getElementById('download');
 let mp3Url;
 
+const themeButton = document.getElementById('mp3-theme');
+const root = document.documentElement;
+function updateThemeButton() {
+  const dark = root.dataset.theme === 'dark';
+  themeButton.textContent = dark ? '☀ Light' : '☾ Dark';
+  themeButton.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+}
+updateThemeButton();
+themeButton.addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('fb-saver-theme', root.dataset.theme); } catch {}
+  updateThemeButton();
+});
+
 function clearDownload() {
   if (mp3Url) URL.revokeObjectURL(mp3Url);
   mp3Url = undefined;
