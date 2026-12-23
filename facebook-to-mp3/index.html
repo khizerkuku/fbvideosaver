@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Facebook to MP3 | FB Video Saver</title>
+  <meta name="description" content="Save audio from supported public Facebook videos and Reels as an MP3. Paste a Facebook link and convert the audio in your browser.">
+  <link rel="canonical" href="https://fbvid.download/facebook-to-mp3/">
+  <style>
+    :root { color-scheme: light; font: 100%/1.6 system-ui, sans-serif; color: #14252b; background: #f5fafb; --card: #fff; --border: #dce8ec; --link: #146b82; }
+    @media (prefers-color-scheme: dark) {
+      :root { color-scheme: dark; color: #e9f5f7; background: #11191b; --card: #182527; --border: #486368; --link: #9be3f2; }
+    }
+    body { max-width: 720px; margin: auto; padding: 20px; }
+    a { color: var(--link); }
+    h1 { font-size: clamp(2.4rem, 7vw, 4.2rem); line-height: 1.1; margin: 40px 0 12px; letter-spacing: -.04em; }
+    h2 { line-height: 1.25; }
+    form { padding: clamp(16px, 4vw, 28px); border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+    label { display: block; font-weight: 650; }
+    input { box-sizing: border-box; width: 100%; margin: 8px 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+    button, .download { display: inline-block; padding: 11px 18px; border: 0; border-radius: 8px; background: #146b82; color: white; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    [hidden] { display: none !important; }
+    #status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header><a href="/">FB Video Saver</a></header>
+  <main>
+    <h1>Facebook to MP3</h1>
+    <p>Paste the link to a public Facebook video or Reel to save its audio as MP3.</p>
+    <form>
+      <label for="video-link">Facebook video or Reel link</label>
+      <input id="video-link" name="link" type="text" inputmode="url" autocomplete="off" placeholder="Paste Facebook link">
+      <button type="submit">Convert to MP3</button>
+      <p id="status" role="status"></p>
+      <a id="download" class="download" download="facebook-audio.mp3" hidden>Download MP3</a>
+    </form>
+    <h2>How to save audio from Facebook</h2>
+    <ol>
+      <li>Open the public video or Reel and choose <strong>Share → Copy link</strong>.</li>
+      <li>Paste the link and select <strong>Convert to MP3</strong>.</li>
+      <li>Once the audio is ready, select <strong>Download MP3</strong>.</li>
+    </ol>
+    <p>Conversion runs in your browser. It supports compatible videos up to five minutes and 32 MB. Save audio only when you own it or have permission to download it.</p>
+    <p><a href="/#downloader">Download the video as MP4</a> · <a href="/guides/facebook-video-link-not-working/">Fix a Facebook link</a> · <a href="/#privacy">Privacy</a></p>
+    <p>MP3 encoding uses <a href="https://github.com/shijinyu/lamejs">LAME.js</a>.</p>
+  </main>
+  <script type="module" src="./convert.mjs"></script>
+</body>
+</html>
