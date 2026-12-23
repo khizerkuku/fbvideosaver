@@ -64,6 +64,7 @@
     .quality{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:11px;padding:0 12px;font:600 13px inherit;outline-color:var(--green)}
     .themebtn{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:9px 12px;cursor:pointer;font:600 12px inherit;transition:border-color .15s}
     .themebtn:hover{border-color:var(--green)}
+    .language-select{border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);padding:8px 9px;font:inherit;cursor:pointer}
     .inputbox{display:flex;align-items:center;gap:8px;flex:1;padding:0 13px;min-width:0}
     .inputbox svg{color:var(--muted);flex:none}
     .inputbox input{border:0;outline:0;width:100%;font:inherit;font-size:15px;color:var(--ink);min-width:0;background:transparent}
@@ -155,9 +156,13 @@
       <span>FB Video Saver</span>
     </a>
     <nav class="navlinks" aria-label="Primary navigation">
-      <a href="#mobile-guide">Mobile guide</a>
+      <a href="#mobile-guide" data-ur="موبائل گائیڈ">Mobile guide</a>
       <a href="/facebook-to-mp3/">Facebook to MP3</a>
-      <a class="faq-nav" href="#faq">FAQ</a>
+      <a class="faq-nav" href="#faq" data-ur="عام سوالات">FAQ</a>
+      <select class="language-select" id="siteLanguage" aria-label="Language">
+        <option value="en" lang="en">English</option>
+        <option value="ur" lang="ur">اردو</option>
+      </select>
       <button class="themebtn" id="themeToggle" type="button" aria-label="Switch to dark theme">☾ Dark</button>
       <a class="navpill" href="#downloader">Free tool <span aria-hidden="true">↗</span></a>
     </nav>
@@ -167,8 +172,8 @@
     <section class="hero">
       <div class="wrap">
         <span class="eyebrow"><i class="dot"></i> SIMPLE · FAST · FREE</span>
-        <h1>Facebook Video Downloader</h1>
-        <p class="sub">Paste a public Facebook video or Reel link, tap <strong>Get video</strong>, then download the available MP4. FB Video Saver works with supported Facebook and fb.watch links on phones and computers.</p>
+        <h1 data-ur="فیس بک ویڈیو ڈاؤن لوڈر">Facebook Video Downloader</h1>
+        <p class="sub"><span data-ur="عوامی فیس بک ویڈیو یا ریل کا لنک پیسٹ کریں،">Paste a public Facebook video or Reel link, tap</span> <strong data-ur="ویڈیو تلاش کریں">Get video</strong><span data-ur=" دبائیں، پھر دستیاب MP4 ڈاؤن لوڈ کریں۔ یہ ٹول فون اور کمپیوٹر دونوں پر چلتا ہے۔">, then download the available MP4. FB Video Saver works with supported Facebook and fb.watch links on phones and computers.</span></p>
         <form class="tool" id="downloader">
           <label class="inputbox">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -176,26 +181,26 @@
               <path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/>
             </svg>
             <input id="videoUrl" type="text" inputmode="url" placeholder="Paste Facebook video link here…" aria-label="Facebook video link" autocomplete="off">
-            <button class="mini-btn" id="clearBtn" type="button" aria-label="Clear link" hidden>Clear</button>
-            <button class="mini-btn" id="pasteBtn" type="button">Paste</button>
+            <button class="mini-btn" id="clearBtn" type="button" aria-label="Clear link" data-ur="صاف کریں" hidden>Clear</button>
+            <button class="mini-btn" id="pasteBtn" type="button" data-ur="پیسٹ کریں">Paste</button>
           </label>
           <select class="quality" id="quality" aria-label="Video quality">
-            <option value="auto" selected>Best available</option>
-            <option value="sd">SD quality</option>
-            <option value="hd">HD quality</option>
+            <option value="auto" data-ur="بہترین دستیاب معیار" selected>Best available</option>
+            <option value="sd" data-ur="SD معیار">SD quality</option>
+            <option value="hd" data-ur="HD معیار">HD quality</option>
           </select>
-          <button class="btn" type="submit">Get video <span aria-hidden="true">→</span></button>
+          <button class="btn" type="submit"><span data-ur="ویڈیو تلاش کریں">Get video</span> <span aria-hidden="true">→</span></button>
         </form>
         <div class="result" id="result" role="status" aria-live="polite"></div>
         <div class="result" id="preview" aria-live="polite"></div>
         <div class="download-feedback" id="downloadFeedback"></div>
         <details class="search-history" id="searchHistory" hidden>
-          <summary>Recent searches</summary>
+          <summary data-ur="حالیہ تلاشیں">Recent searches</summary>
           <ul id="searchHistoryList"></ul>
-          <button class="mini-btn" id="clearHistory" type="button">Clear history</button>
+          <button class="mini-btn" id="clearHistory" type="button" data-ur="تاریخ صاف کریں">Clear history</button>
         </details>
         <p class="hint" id="historyStatus" role="status" hidden></p>
-        <p class="hint">Supports public Facebook videos, Reels, and fb.watch links.</p>
+        <p class="hint" data-ur="عوامی فیس بک ویڈیوز، ریلز اور fb.watch لنکس کے لیے۔">Supports public Facebook videos, Reels, and fb.watch links.</p>
         <div class="trust">
           <span><b class="check">✓</b> <strong>No sign-up required</strong></span>
           <span><b class="check">✓</b> <strong>iPhone Downloader</strong></span>
@@ -386,6 +391,38 @@
     const qualitySelect = document.getElementById('quality');
     const themeToggle = document.getElementById('themeToggle');
     const themeMeta = document.querySelector('meta[name="theme-color"]');
+    const languageSelect = document.getElementById('siteLanguage');
+    const languageKey = 'fb-saver-language';
+    document.querySelectorAll('[data-ur]').forEach((element) => {
+      element.dataset.en = element.textContent;
+    });
+    try { languageSelect.value = localStorage.getItem(languageKey) === 'ur' ? 'ur' : 'en'; } catch {}
+
+    function localText(english, urdu) {
+      return languageSelect.value === 'ur' ? urdu : english;
+    }
+
+    function applyLanguage() {
+      const language = languageSelect.value;
+      document.querySelectorAll('[data-ur]').forEach((element) => {
+        element.textContent = element.dataset[language];
+        element.lang = language;
+        element.dir = 'auto';
+      });
+      document.querySelector('.hero .sub').dir = language === 'ur' ? 'rtl' : 'ltr';
+      input.placeholder = localText('Paste Facebook video link here…', 'فیس بک ویڈیو کا لنک پیسٹ کریں…');
+      input.setAttribute('aria-label', localText('Facebook video link', 'فیس بک ویڈیو کا لنک'));
+      clearBtn.setAttribute('aria-label', localText('Clear link', 'لنک صاف کریں'));
+      qualitySelect.setAttribute('aria-label', localText('Video quality', 'ویڈیو کا معیار'));
+      result.lang = language;
+      result.dir = language === 'ur' ? 'rtl' : 'ltr';
+    }
+    languageSelect.addEventListener('change', () => {
+      applyLanguage();
+      resetMessages();
+      try { localStorage.setItem(languageKey, languageSelect.value); } catch {}
+    });
+    applyLanguage();
 
     const historyKey = 'fb-saver-search-history';
     const historyLimit = 10;
@@ -485,11 +522,11 @@
           input.value = text.trim();
           syncClearBtn();
         } else {
-          result.textContent = 'Clipboard is empty. Copy a Facebook video link first.';
+          result.textContent = localText('Clipboard is empty. Copy a Facebook video link first.', 'کلپ بورڈ خالی ہے۔ پہلے فیس بک ویڈیو کا لنک کاپی کریں۔');
           result.className = 'result show';
         }
       } catch {
-        result.textContent = 'Clipboard unavailable. Paste your link directly into the box.';
+        result.textContent = localText('Clipboard unavailable. Paste your link directly into the box.', 'کلپ بورڈ دستیاب نہیں۔ لنک براہ راست خانے میں پیسٹ کریں۔');
         result.className = 'result show';
       }
     });
@@ -522,7 +559,13 @@
       resetMessages();
       const { url: u, error, code } = parseFacebookLink(input.value);
       if (!u) {
-        result.textContent = error;
+        const urduErrors = {
+          error_link_empty: 'فیس بک ویڈیو یا ریل کا لنک کاپی کر کے یہاں پیسٹ کریں۔',
+          error_link_format: 'فیس بک ویڈیو، ریل یا fb.watch کا درست لنک پیسٹ کریں۔',
+          error_link_unsupported: 'یہ فیس بک کا لنک نہیں ہے۔ فیس بک ویڈیو یا ریل سے لنک کاپی کریں۔',
+          error_link_missing_video: 'کسی مخصوص فیس بک ویڈیو یا ریل کا لنک پیسٹ کریں۔',
+        };
+        result.textContent = localText(error, urduErrors[code]);
         result.classList.add('show', 'error');
         trackDownloadEvent('error_invalid_link');
         trackDownloadEvent(code);
@@ -533,8 +576,9 @@
       rememberSearch(u.href);
       const originalLabel = submitButton.innerHTML;
       submitButton.disabled = true;
-      submitButton.textContent = 'Finding video…';
-      result.textContent = 'Checking whether this public video is available…';
+      languageSelect.disabled = true;
+      submitButton.textContent = localText('Finding video…', 'ویڈیو تلاش ہو رہی ہے…');
+      result.textContent = localText('Checking whether this public video is available…', 'ویڈیو کی دستیابی چیک کی جا رہی ہے…');
       result.classList.add('show');
       let failureEvent = 'error_service';
       try {
@@ -554,7 +598,7 @@
           if (response.status === 400) failureEvent = 'error_invalid_link';
           trackDownloadEvent(failureEvent);
           feedback.reportIssue(response.status === 422 ? 'Video unavailable' : 'Video lookup');
-          result.textContent = data.error || 'Could not find a downloadable video.';
+          result.textContent = localText(data.error || 'Could not find a downloadable video.', 'ڈاؤن لوڈ کے لیے ویڈیو نہیں ملی۔ اصل فیس بک لنک چیک کریں یا دوبارہ کوشش کریں۔');
           result.classList.add('error');
           if (data.code === 'redirect_loop') {
             const openLink = document.createElement('a');
@@ -562,20 +606,20 @@
             openLink.href = u.href;
             openLink.target = '_blank';
             openLink.rel = 'noopener noreferrer';
-            openLink.textContent = 'Open the original link in Facebook';
+            openLink.textContent = localText('Open the original link in Facebook', 'اصل لنک فیس بک میں کھولیں');
             result.append(document.createElement('br'), openLink);
           }
           return;
         }
         const linkType = detectVideoType(u);
-        result.textContent = `${linkType} found · ${data.quality} quality available.`;
+        result.textContent = localText(`${linkType} found · ${data.quality} quality available.`, `ویڈیو مل گئی۔ ${data.quality} معیار دستیاب ہے۔`);
         const message = document.createElement('p');
-        message.textContent = data.title || 'Your video is ready.';
+        message.textContent = data.title || localText('Your video is ready.', 'آپ کی ویڈیو تیار ہے۔');
         const download = document.createElement('a');
         download.className = 'btn download-link';
         download.href = data.downloadUrl;
-        download.textContent = 'Download video ↓';
-        download.setAttribute('aria-label', `Download video in ${data.quality} quality`);
+        download.textContent = localText('Download video ↓', 'ویڈیو ڈاؤن لوڈ کریں ↓');
+        download.setAttribute('aria-label', localText(`Download video in ${data.quality} quality`, `${data.quality} معیار میں ویڈیو ڈاؤن لوڈ کریں`));
         download.addEventListener('click', () => {
           trackDownloadEvent('download_click');
           feedback.showRating();
@@ -598,11 +642,12 @@
       } catch (error) {
         trackDownloadEvent(failureEvent);
         feedback.reportIssue('Video lookup');
-        result.textContent = error instanceof Error ? error.message : 'Could not reach the download service. Please try again.';
+        result.textContent = localText(error instanceof Error ? error.message : 'Could not reach the download service. Please try again.', 'ڈاؤن لوڈ سروس دستیاب نہیں۔ دوبارہ کوشش کریں۔');
         result.classList.add('error');
       } finally {
         submitButton.disabled = false;
         submitButton.innerHTML = originalLabel;
+        languageSelect.disabled = false;
       }
     });
 
