@@ -48,7 +48,7 @@
     .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.5px}
     .logo{width:38px;height:38px;border-radius:13px;background:linear-gradient(145deg,#249cb3,#176883);display:grid;place-items:center;color:#fff;box-shadow:0 7px 18px #187f9b38;position:relative}
     .logo svg{width:23px;height:23px;display:block}
-    .navlinks{display:flex;align-items:center;gap:26px;color:var(--muted);font-size:14px;font-weight:600}
+    .navlinks{position:relative;display:flex;align-items:center;gap:26px;color:var(--muted);font-size:14px;font-weight:600}
     .navlinks a:hover{color:var(--green)}
     .navpill{padding:10px 15px;background:#e3f2f5;border-radius:999px;color:var(--deep)!important}
     .hero{padding:74px 0 65px;text-align:center;background:radial-gradient(ellipse at 50% 15%,#e2f3f6 0,transparent 58%)}
@@ -65,6 +65,14 @@
     .themebtn{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:9px 12px;cursor:pointer;font:600 12px inherit;transition:border-color .15s}
     .themebtn:hover{border-color:var(--green)}
     .language-select{max-width:134px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);padding:8px 9px;font:inherit;cursor:pointer}
+    .language-select[hidden]{display:none}
+    .language-menu summary{display:flex;align-items:center;gap:6px;min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:999px;color:var(--ink);cursor:pointer;list-style:none}
+    .language-menu summary::-webkit-details-marker{display:none}
+    .language-menu summary::after{content:'▾';color:var(--muted)}
+    .language-grid{position:absolute;top:calc(100% + 8px);right:0;z-index:10;width:min(330px,calc(100vw - 28px));max-height:60vh;overflow:auto;padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px #14252b25}
+    .language-grid button{min-height:36px;padding:5px 8px;text-align:start;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;cursor:pointer;overflow-wrap:anywhere}
+    .language-grid button:hover,.language-grid button[aria-pressed='true']{background:var(--lime);color:var(--deep)}
+    .language-menu:not([open]) .language-grid{display:none}
     .inputbox{display:flex;align-items:center;gap:8px;flex:1;padding:0 13px;min-width:0}
     .inputbox svg{color:var(--muted);flex:none}
     .inputbox input{border:0;outline:0;width:100%;font:inherit;font-size:15px;color:var(--ink);min-width:0;background:transparent}
@@ -127,6 +135,7 @@
       .wrap{width:min(100% - 28px,1120px)}
       .nav{height:auto;min-height:66px;flex-wrap:wrap;gap:8px;padding:10px 0}
       .navlinks{gap:8px 12px;flex-wrap:wrap;font-size:12px}
+      .language-grid{right:auto;left:0}
       .navlinks .faq-nav{display:none}
       .navpill{padding:8px 11px}
       .hero{padding:58px 0 50px}
@@ -412,6 +421,38 @@
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     const languageSelect = document.getElementById('siteLanguage');
     const languageKey = 'fb-saver-language';
+    const languageMenu = document.createElement('details');
+    languageMenu.className = 'language-menu';
+    const languageSummary = document.createElement('summary');
+    const languageGrid = document.createElement('div');
+    languageGrid.className = 'language-grid';
+    for (const option of languageSelect.options) {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.lang = option.lang;
+      choice.dir = 'auto';
+      choice.textContent = option.textContent;
+      choice.value = option.value;
+      choice.addEventListener('click', () => {
+        if (languageSelect.disabled) return;
+        languageSelect.value = choice.value;
+        languageSelect.dispatchEvent(new Event('change'));
+        languageMenu.open = false;
+        languageSummary.focus();
+      });
+      languageGrid.append(choice);
+    }
+    languageMenu.append(languageSummary, languageGrid);
+    languageSelect.after(languageMenu);
+    languageSelect.hidden = true;
+    document.addEventListener('click', (event) => {
+      if (languageMenu.open && !languageMenu.contains(event.target)) languageMenu.open = false;
+    });
+    languageMenu.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !languageMenu.open) return;
+      languageMenu.open = false;
+      languageSummary.focus();
+    });
     document.querySelectorAll('[data-ur]').forEach((element) => {
       element.dataset.en = element.textContent;
     });
@@ -426,6 +467,13 @@
 
     function applyLanguage() {
       const language = languageSelect.value;
+      const selected = languageSelect.selectedOptions[0];
+      languageSummary.textContent = selected.textContent;
+      languageSummary.lang = selected.lang;
+      languageSummary.setAttribute('aria-label', `Language: ${selected.textContent}`);
+      for (const choice of languageGrid.children) {
+        choice.setAttribute('aria-pressed', String(choice.value === language));
+      }
       const locale = downloaderLanguages[language];
       const rtl = language === 'ur' || language === 'ar';
       document.querySelectorAll('[data-ur]').forEach((element) => {
