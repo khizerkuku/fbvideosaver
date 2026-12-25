@@ -708,6 +708,7 @@
         download.setAttribute('aria-label', localText(`Download video in ${data.quality} quality`, `${data.quality} معیار میں ویڈیو ڈاؤن لوڈ کریں`, 'download'));
         download.addEventListener('click', () => {
           trackDownloadEvent('download_click');
+          window.gtag?.('event', 'download_click', { send_to: 'G-G0NYMQYFFG' });
           feedback.showRating();
         });
         preview.replaceChildren(message, download);
