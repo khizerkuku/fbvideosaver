@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-G0NYMQYFFG" referrerpolicy="no-referrer"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { window.dataLayer.push(arguments); }
@@ -14,6 +13,22 @@
       page_location: location.origin + location.pathname,
       page_referrer: document.referrer ? new URL(document.referrer).origin : ''
     });
+
+    function loadAnalytics() {
+      const script = document.createElement('script');
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=G-G0NYMQYFFG';
+      script.async = true;
+      script.referrerPolicy = 'no-referrer';
+      document.head.append(script);
+    }
+
+    window.addEventListener('load', () => {
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(loadAnalytics, { timeout: 2000 });
+      } else {
+        window.setTimeout(loadAnalytics, 0);
+      }
+    }, { once: true });
   </script>
   <meta name="theme-color" content="#f5fafb">
   <title>Facebook Video Downloader – Save FB Videos as MP4</title>
@@ -412,13 +427,32 @@
   <script type="module">
     import { parseFacebookLink } from '/facebook-link.mjs';
     import { downloaderLanguages } from '/downloader-languages.mjs';
-    import { createDownloadFeedback } from '/download-feedback.mjs';
 
     const form = document.getElementById('downloader');
     const input = document.getElementById('videoUrl');
     const result = document.getElementById('result');
     const preview = document.getElementById('preview');
-    const feedback = createDownloadFeedback(document.getElementById('downloadFeedback'));
+    let feedback;
+    let feedbackModule;
+    let feedbackVersion = 0;
+
+    async function withFeedback(action) {
+      const version = feedbackVersion;
+      try {
+        if (!feedback) {
+          feedbackModule ??= import('/download-feedback.mjs').catch(error => {
+            feedbackModule = undefined;
+            throw error;
+          });
+          const { createDownloadFeedback } = await feedbackModule;
+          if (version !== feedbackVersion) return;
+          feedback ??= createDownloadFeedback(document.getElementById('downloadFeedback'));
+        }
+        action(feedback);
+      } catch (error) {
+        console.warn('Download feedback is unavailable.', error);
+      }
+    }
     const pasteBtn = document.getElementById('pasteBtn');
     const clearBtn = document.getElementById('clearBtn');
     const qualitySelect = document.getElementById('quality');
@@ -470,7 +504,7 @@
       return languageSelect.value === 'ur' ? urdu : downloaderLanguages[languageSelect.value]?.[key] || english;
     }
 
-    function applyLanguage() {
+    function applyLanguage({ initial = false } = {}) {
       const language = languageSelect.value;
       const selected = languageSelect.selectedOptions[0];
       languageSummary.textContent = selected.textContent;
@@ -479,6 +513,8 @@
       for (const choice of languageGrid.children) {
         choice.setAttribute('aria-pressed', String(choice.value === language));
       }
+      if (initial && language === 'en') return;
+
       const locale = downloaderLanguages[language];
       const rtl = language === 'ur' || language === 'ar';
       document.querySelectorAll('[data-ur]').forEach((element) => {
@@ -508,7 +544,7 @@
       resetMessages();
       try { localStorage.setItem(languageKey, languageSelect.value); } catch {}
     });
-    applyLanguage();
+    applyLanguage({ initial: true });
 
     const historyKey = 'fb-saver-search-history';
     const historyLimit = 10;
@@ -585,7 +621,8 @@
     }
 
     function resetMessages() {
-      feedback.reset();
+      feedbackVersion += 1;
+      feedback?.reset();
       result.className = 'result';
       result.textContent = '';
       preview.className = 'result';
@@ -655,7 +692,7 @@
         result.classList.add('show', 'error');
         trackDownloadEvent('error_invalid_link');
         trackDownloadEvent(code);
-        feedback.reportIssue('Link validation');
+        void withFeedback(panel => panel.reportIssue('Link validation'));
         return;
       }
 
@@ -683,7 +720,7 @@
           if (response.status === 422) failureEvent = 'error_unavailable';
           if (response.status === 400) failureEvent = 'error_invalid_link';
           trackDownloadEvent(failureEvent);
-          feedback.reportIssue(response.status === 422 ? 'Video unavailable' : 'Video lookup');
+          void withFeedback(panel => panel.reportIssue(response.status === 422 ? 'Video unavailable' : 'Video lookup'));
           result.textContent = localText(data.error || 'Could not find a downloadable video.', 'ڈاؤن لوڈ کے لیے ویڈیو نہیں ملی۔ اصل فیس بک لنک چیک کریں یا دوبارہ کوشش کریں۔', 'unavailable');
           result.classList.add('error');
           if (data.code === 'redirect_loop') {
@@ -709,7 +746,7 @@
         download.addEventListener('click', () => {
           trackDownloadEvent('download_click');
           window.gtag?.('event', 'download_click', { send_to: 'G-G0NYMQYFFG' });
-          feedback.showRating();
+          void withFeedback(panel => panel.showRating());
         });
         preview.replaceChildren(message, download);
         if (data.thumbnailUrl) {
@@ -728,7 +765,7 @@
         trackDownloadEvent('success');
       } catch (error) {
         trackDownloadEvent(failureEvent);
-        feedback.reportIssue('Video lookup');
+        void withFeedback(panel => panel.reportIssue('Video lookup'));
         result.textContent = localText(error instanceof Error ? error.message : 'Could not reach the download service. Please try again.', 'ڈاؤن لوڈ سروس دستیاب نہیں۔ دوبارہ کوشش کریں۔', 'unavailable');
         result.classList.add('error');
       } finally {
