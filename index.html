@@ -31,6 +31,8 @@
     }, { once: true });
   </script>
   <meta name="theme-color" content="#f5fafb">
+  <link rel="manifest" href="/pwa/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/pwa/icon-192.png">
   <title>Facebook Video Downloader – Save FB Videos as MP4</title>
   <meta name="description" content="Save public Facebook videos and Reels as MP4 on your phone or computer. Paste a Facebook link and download in HD or SD when available. No sign-up required.">
   <link rel="canonical" href="https://fbvid.download/">
@@ -65,6 +67,9 @@
     .logo svg{width:23px;height:23px;display:block}
     .navlinks{position:relative;display:flex;align-items:center;gap:26px;color:var(--muted);font-size:14px;font-weight:600}
     .navlinks a:hover{color:var(--green)}
+    .install-app{display:none}
+    .install-help{margin:8px 0;color:var(--muted);font-size:14px}
+    @media(max-width:768px),(pointer:coarse){.install-app:not([hidden]){display:block;text-align:right}}
     .navpill{padding:10px 15px;background:#e3f2f5;border-radius:999px;color:var(--deep)!important}
     .hero{padding:74px 0 65px;text-align:center;background:radial-gradient(ellipse at 50% 15%,#e2f3f6 0,transparent 58%)}
     .eyebrow{display:inline-flex;align-items:center;gap:8px;border:1px solid #c7e5eb;border-radius:99px;padding:7px 12px;background:#ffffffa8;color:var(--deep);font-size:12px;font-weight:700}
@@ -208,6 +213,11 @@
       <a class="navpill" href="#downloader">Free tool <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
+
+  <div class="wrap install-app" id="installApp" hidden>
+    <button class="themebtn" id="installButton" type="button" aria-controls="installHelp" aria-expanded="false">Install App</button>
+    <p class="install-help" id="installHelp" role="status" hidden></p>
+  </div>
 
   <main id="top">
     <section class="hero">
@@ -791,6 +801,51 @@
     themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
     document.getElementById('year').textContent = new Date().getFullYear();
     syncClearBtn();
+  </script>
+  <script>
+    (() => {
+      const panel = document.getElementById('installApp');
+      const button = document.getElementById('installButton');
+      const help = document.getElementById('installHelp');
+      const standalone = matchMedia('(display-mode: standalone)');
+      let installPrompt;
+
+      function updateVisibility() {
+        panel.hidden = standalone.matches || navigator.standalone === true;
+      }
+
+      window.addEventListener('beforeinstallprompt', event => {
+        installPrompt = event;
+      });
+      window.addEventListener('appinstalled', () => {
+        installPrompt = undefined;
+        panel.hidden = true;
+      });
+      standalone.addEventListener('change', updateVisibility);
+
+      button.addEventListener('click', async () => {
+        if (installPrompt) {
+          const prompt = installPrompt;
+          installPrompt = undefined;
+          try {
+            await prompt.prompt();
+            return;
+          } catch {
+            // Use the browser menu instructions if the prompt cannot open.
+          }
+        }
+
+        const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
+          || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        help.textContent = appleMobile
+          ? 'In Safari, tap Share, then Add to Home Screen.'
+          : 'Open your browser menu and choose Install app or Add to Home screen.';
+        help.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+      });
+
+      updateVisibility();
+    })();
   </script>
 </body>
 </html>
