@@ -190,7 +190,7 @@
       <a href="#mobile-guide" data-key="mobile" data-ur="موبائل گائیڈ">Mobile guide</a>
       <a href="/facebook-to-mp3/">Facebook to MP3</a>
       <a class="faq-nav" href="#faq" data-key="faq" data-ur="عام سوالات">FAQ</a>
-      <select class="language-select" id="siteLanguage" aria-label="Language">
+      <select class="language-select" id="siteLanguage" aria-label="Language" hidden>
         <option value="en" lang="en">English</option>
         <option value="es" lang="es">Español</option>
         <option value="pt" lang="pt">Português</option>
@@ -211,6 +211,10 @@
         <option value="ko" lang="ko">한국어</option>
         <option value="ur" lang="ur">اردو</option>
       </select>
+      <details class="language-menu">
+        <summary aria-label="Language: English">English</summary>
+        <div class="language-grid"></div>
+      </details>
       <button class="themebtn" id="themeToggle" type="button" aria-label="Switch to dark theme">☾ Dark</button>
       <a class="navpill" href="#downloader">Free tool <span aria-hidden="true">↗</span></a>
     </nav>
@@ -472,10 +476,9 @@
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     const languageSelect = document.getElementById('siteLanguage');
     const languageKey = 'fb-saver-language';
-    const languageMenu = document.createElement('details');
-    languageMenu.className = 'language-menu';
-    const languageSummary = document.createElement('summary');
-    const languageGrid = document.createElement('div');
+    const languageMenu = document.querySelector('.language-menu');
+    const languageSummary = languageMenu.querySelector('summary');
+    const languageGrid = languageMenu.querySelector('.language-grid');
     languageGrid.className = 'language-grid';
     for (const option of languageSelect.options) {
       const choice = document.createElement('button');
@@ -493,9 +496,6 @@
       });
       languageGrid.append(choice);
     }
-    languageMenu.append(languageSummary, languageGrid);
-    languageSelect.after(languageMenu);
-    languageSelect.hidden = true;
     document.addEventListener('click', (event) => {
       if (languageMenu.open && !languageMenu.contains(event.target)) languageMenu.open = false;
     });
