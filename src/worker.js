@@ -12,6 +12,10 @@ const DOWNLOAD_EVENTS = new Set([
   "error_link_empty", "error_link_format", "error_link_unsupported", "error_link_missing_video",
   "review_star_1", "review_star_2", "review_star_3", "review_star_4", "review_star_5",
 ]);
+const DOWNLOAD_ERROR_REASONS = {
+  error_unavailable: new Set(["public_page_unavailable", "no_downloadable_stream", "facebook_login_required", "redirect_loop"]),
+  error_service: new Set(["resolver_failure", "network_failure", "invalid_response", "client_processing_failure", "http_error"]),
+};
 
 function hostIsAllowed(hostname, roots) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -340,7 +344,7 @@ async function resolveVideo(request, env, ctx) {
       ? await fetchShareVideoPage(pageUrl, headers, env.RESOLVER_HEALTH)
       : { page: await readVideoPage(await fetchPublicVideoPage(pageUrl, headers)) };
     if (!result.page) {
-      return json({ error: "Facebook did not provide a public video page. Check that the video is public and still available." }, 422);
+      return json({ error: "Facebook did not provide a public video page. Check that the video is public and still available.", code: "public_page_unavailable" }, 422);
     }
     const { title, thumbnailUrl, candidates } = result.page;
     const hd = candidates.hd[0];
@@ -350,7 +354,7 @@ async function resolveVideo(request, env, ctx) {
     const chosen = requested === "hd" ? (hd ? [hd, "HD"] : sd ? [sd, "SD"] : automatic ? [automatic, "Available"] : null)
       : requested === "sd" ? (sd ? [sd, "SD"] : hd ? [hd, "HD"] : automatic ? [automatic, "Available"] : null)
       : (hd ? [hd, "HD"] : sd ? [sd, "SD"] : automatic ? [automatic, "Available"] : null);
-    if (!chosen) return json({ error: "This video is not directly accessible. It may be private, restricted, or Facebook may have changed its video page." }, 422);
+    if (!chosen) return json({ error: "This video is not directly accessible. It may be private, restricted, or Facebook may have changed its video page.", code: "no_downloadable_stream" }, 422);
 
     const downloadUrl = new URL("/api/download", request.url);
     downloadUrl.searchParams.set("media", chosen[0]);
@@ -367,7 +371,7 @@ async function resolveVideo(request, env, ctx) {
     if (["facebook_login_required", "redirect_loop"].includes(error?.code)) {
       return json({ error: message, code: error.code }, 422);
     }
-    return json({ error: message }, 502);
+    return json({ error: message, code: "resolver_failure" }, 502);
   }
 }
 
@@ -425,7 +429,10 @@ export default {
         return new Response(null, { status: 403, headers });
       }
       try {
-        env.DOWNLOAD_ANALYTICS.writeDataPoint({ indexes: ["download_funnel"], blobs: [event] });
+        const allowedReasons = DOWNLOAD_ERROR_REASONS[event];
+        const reason = url.searchParams.get("reason");
+        const blobs = allowedReasons ? [event, allowedReasons.has(reason) ? reason : "unknown"] : [event];
+        env.DOWNLOAD_ANALYTICS.writeDataPoint({ indexes: ["download_funnel"], blobs });
         return new Response(null, { status: 204, headers });
       } catch {
         return new Response(null, { status: 503, headers });

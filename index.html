@@ -676,8 +676,8 @@
       return 'Facebook link';
     }
 
-    function trackDownloadEvent(event) {
-      const url = '/api/analytics/' + event;
+    function trackDownloadEvent(event, reason) {
+      const url = '/api/analytics/' + event + (reason ? '?reason=' + encodeURIComponent(reason) : '');
       try {
         if (navigator.sendBeacon?.(url)) return;
       } catch {
@@ -715,23 +715,33 @@
       submitButton.textContent = localText('Finding video…', 'ویڈیو تلاش ہو رہی ہے…', 'loading');
       result.textContent = localText('Checking whether this public video is available…', 'ویڈیو کی دستیابی چیک کی جا رہی ہے…', 'loading');
       result.classList.add('show');
-      let failureEvent = 'error_service';
+      let failureReason = 'network_failure';
       try {
         const response = await fetch('/api/resolve', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ url: u.href, quality: qualitySelect.value })
         });
+        failureReason = 'invalid_response';
         let data;
         try {
           data = await response.json();
         } catch {
           throw new Error('The download service returned an invalid response. Please try again later.');
         }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+          throw new Error('The download service returned an invalid response. Please try again later.');
+        }
+        failureReason = 'client_processing_failure';
         if (!response.ok) {
+          let failureEvent = 'error_service';
           if (response.status === 422) failureEvent = 'error_unavailable';
           if (response.status === 400) failureEvent = 'error_invalid_link';
-          trackDownloadEvent(failureEvent);
+          const unavailableReasons = ['public_page_unavailable', 'no_downloadable_stream', 'facebook_login_required', 'redirect_loop'];
+          const reason = failureEvent === 'error_unavailable'
+            ? (unavailableReasons.includes(data.code) ? data.code : 'unknown')
+            : (data.code === 'resolver_failure' ? 'resolver_failure' : 'http_error');
+          trackDownloadEvent(failureEvent, failureEvent === 'error_invalid_link' ? undefined : reason);
           void withFeedback(panel => panel.reportIssue(response.status === 422 ? 'Video unavailable' : 'Video lookup'));
           result.textContent = localText(data.error || 'Could not find a downloadable video.', 'ڈاؤن لوڈ کے لیے ویڈیو نہیں ملی۔ اصل فیس بک لنک چیک کریں یا دوبارہ کوشش کریں۔', 'unavailable');
           result.classList.add('error');
@@ -776,7 +786,7 @@
         preview.classList.add('show');
         trackDownloadEvent('success');
       } catch (error) {
-        trackDownloadEvent(failureEvent);
+        trackDownloadEvent('error_service', failureReason);
         void withFeedback(panel => panel.reportIssue('Video lookup'));
         result.textContent = localText(error instanceof Error ? error.message : 'Could not reach the download service. Please try again.', 'ڈاؤن لوڈ سروس دستیاب نہیں۔ دوبارہ کوشش کریں۔', 'unavailable');
         result.classList.add('error');
