@@ -69,7 +69,9 @@
     .navlinks a:hover{color:var(--green)}
     .install-app{display:none}
     .install-help{margin:8px 0;color:var(--muted);font-size:14px}
-    @media(max-width:768px),(pointer:coarse){.install-app:not([hidden]){display:block;text-align:right}}
+    @media(max-width:768px),(pointer:coarse){.install-app{display:block;text-align:right}}
+    @media(display-mode:standalone){.install-app{display:none}}
+    .install-app[data-installed] button{visibility:hidden}
     .navpill{padding:10px 15px;background:#e3f2f5;border-radius:999px;color:var(--deep)!important}
     .hero{padding:74px 0 65px;text-align:center;background:radial-gradient(ellipse at 50% 15%,#e2f3f6 0,transparent 58%)}
     .eyebrow{display:inline-flex;align-items:center;gap:8px;border:1px solid #c7e5eb;border-radius:99px;padding:7px 12px;background:#ffffffa8;color:var(--deep);font-size:12px;font-weight:700}
@@ -214,7 +216,7 @@
     </nav>
   </header>
 
-  <div class="wrap install-app" id="installApp" hidden>
+  <div class="wrap install-app" id="installApp">
     <button class="themebtn" id="installButton" type="button" aria-controls="installHelp" aria-expanded="false">Install App</button>
     <p class="install-help" id="installHelp" role="status" hidden></p>
   </div>
@@ -807,21 +809,18 @@
       const panel = document.getElementById('installApp');
       const button = document.getElementById('installButton');
       const help = document.getElementById('installHelp');
-      const standalone = matchMedia('(display-mode: standalone)');
       let installPrompt;
 
-      function updateVisibility() {
-        panel.hidden = standalone.matches || navigator.standalone === true;
-      }
+      if (navigator.standalone === true) panel.dataset.installed = '';
 
       window.addEventListener('beforeinstallprompt', event => {
         installPrompt = event;
       });
       window.addEventListener('appinstalled', () => {
         installPrompt = undefined;
-        panel.hidden = true;
+        panel.dataset.installed = '';
+        help.hidden = true;
       });
-      standalone.addEventListener('change', updateVisibility);
 
       button.addEventListener('click', async () => {
         if (installPrompt) {
@@ -843,8 +842,6 @@
         help.hidden = false;
         button.setAttribute('aria-expanded', 'true');
       });
-
-      updateVisibility();
     })();
   </script>
 </body>
