@@ -384,7 +384,20 @@ async function resolveVideo(request, env, ctx) {
   }
 }
 
-async function downloadVideo(request) {
+async function incrementDownloadCount(env, ctx) {
+  if (!env.DOWNLOAD_COUNT) return;
+  // KV updates are eventually consistent; this is an approximate count of successful download requests.
+  ctx.waitUntil((async () => {
+    try {
+      const current = Number(await env.DOWNLOAD_COUNT.get("successful_download_requests")) || 0;
+      await env.DOWNLOAD_COUNT.put("successful_download_requests", String(current + 1));
+    } catch {
+      // Metrics must never interrupt a video download.
+    }
+  })());
+}
+
+async function downloadVideo(request, env, ctx) {
   if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Use GET to download a video." }, 405);
   const incoming = new URL(request.url);
   const mediaUrl = validUrl(incoming.searchParams.get("media") || "", MEDIA_HOSTS);
@@ -414,6 +427,7 @@ async function downloadVideo(request) {
       const value = response.headers.get(key);
       if (value) outputHeaders.set(key, value);
     }
+    if (request.method === "GET" && !range) await incrementDownloadCount(env, ctx);
     return new Response(request.method === "HEAD" ? null : response.body, { status: response.status, headers: outputHeaders });
   } catch {
     return json({ error: "The video download failed. The link may have expired; resolve it again and retry." }, 502);
@@ -462,11 +476,22 @@ export default {
         headers: { "content-type": "application/xml; charset=utf-8" },
       });
     }
+    if (url.pathname === "/api/download-count") {
+      if (request.method !== "GET") return json({ error: "Use GET." }, 405);
+      try {
+        const count = Math.max(0, Number(await env.DOWNLOAD_COUNT.get("successful_download_requests")) || 0);
+        return new Response(JSON.stringify({ count, label: "Download requests served since Dec 31, 2026" }), {
+          headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" },
+        });
+      } catch {
+        return json({ error: "Counter temporarily unavailable." }, 503);
+      }
+    }
     if (url.pathname === "/api/resolve") {
       if (request.method !== "POST") return json({ error: "Use POST to resolve a Facebook video." }, 405);
       return resolveVideo(request, env, ctx);
     }
-    if (url.pathname === "/api/download") return downloadVideo(request);
+    if (url.pathname === "/api/download") return downloadVideo(request, env, ctx);
     return env.ASSETS.fetch(request);
   },
 };
