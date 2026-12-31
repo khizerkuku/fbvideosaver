@@ -115,6 +115,12 @@
     .search-history li + li{margin-top:6px}
     .search-history li button{width:100%;text-align:left;overflow-wrap:anywhere}
     .download-link{display:inline-block;padding:12px 18px;font-size:14px}
+    .quality-downloads{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:14px 0 3px}
+    .quality-downloads .btn{width:auto;min-width:125px;text-align:center}
+    .quality-downloads-label{margin:14px 0 3px;font-size:14px;font-weight:700;color:var(--ink)}
+    .quality-downloads-note{font-size:12px;color:var(--muted);margin:8px 0 0}
+    @media(max-width:650px){.quality-downloads{flex-direction:column}.quality-downloads .btn{width:100%}}
+
     .download-rating{margin:12px 0 0;padding:0;border:0;min-width:0}
     .download-rating legend{font-weight:650;margin-bottom:6px}
     .download-stars{display:flex;flex-wrap:wrap;gap:5px}
@@ -784,17 +790,31 @@
         result.textContent = localText(`${linkType} found · ${data.quality} quality available.`, `ویڈیو مل گئی۔ ${data.quality} معیار دستیاب ہے۔`, 'ready') + (downloaderLanguages[languageSelect.value] ? ` ${data.quality}` : '');
         const message = document.createElement('p');
         message.textContent = data.title || localText('Your video is ready.', 'آپ کی ویڈیو تیار ہے۔', 'ready');
-        const download = document.createElement('a');
-        download.className = 'btn download-link';
-        download.href = data.downloadUrl;
-        download.textContent = localText('Download video ↓', 'ویڈیو ڈاؤن لوڈ کریں ↓', 'download');
-        download.setAttribute('aria-label', localText(`Download video in ${data.quality} quality`, `${data.quality} معیار میں ویڈیو ڈاؤن لوڈ کریں`, 'download'));
-        download.addEventListener('click', () => {
-          trackDownloadEvent('download_click');
-          window.gtag?.('event', 'download_click', { send_to: 'G-G0NYMQYFFG' });
-          void withFeedback(panel => panel.showRating());
-        });
-        preview.replaceChildren(message, download);
+        const choices = Array.isArray(data.qualities) && data.qualities.length
+          ? data.qualities.filter(item => item && typeof item.downloadUrl === 'string' && /^\\/api\\/download\\?/.test(item.downloadUrl))
+          : [{ quality: data.quality, downloadUrl: data.downloadUrl }];
+        const qualityLabel = document.createElement('p');
+        qualityLabel.className = 'quality-downloads-label';
+        qualityLabel.textContent = localText('Choose available video quality:', 'دستیاب ویڈیو معیار منتخب کریں:');
+        const downloadOptions = document.createElement('div');
+        downloadOptions.className = 'quality-downloads';
+        for (const item of choices) {
+          const download = document.createElement('a');
+          download.className = 'btn download-link';
+          download.href = item.downloadUrl;
+          download.textContent = localText('Download ' + item.quality + ' ↓', item.quality + ' ڈاؤن لوڈ کریں ↓');
+          download.setAttribute('aria-label', 'Download video in ' + item.quality + ' quality');
+          download.addEventListener('click', () => {
+            trackDownloadEvent('download_click');
+            window.gtag?.('event', 'download_click', { send_to: 'G-G0NYMQYFFG' });
+            void withFeedback(panel => panel.showRating());
+          });
+          downloadOptions.append(download);
+        }
+        const qualityNote = document.createElement('p');
+        qualityNote.className = 'quality-downloads-note';
+        qualityNote.textContent = localText('Only available qualities are shown. HD does not always mean 1080p, and SD does not always mean 720p.', 'صرف دستیاب معیار دکھائے جاتے ہیں۔ HD ہمیشہ 1080p اور SD ہمیشہ 720p نہیں ہوتا۔');
+        preview.replaceChildren(message, qualityLabel, downloadOptions, qualityNote);
         if (data.thumbnailUrl) {
           const thumbnail = document.createElement('img');
           thumbnail.className = 'video-thumbnail';
