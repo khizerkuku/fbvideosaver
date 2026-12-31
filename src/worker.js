@@ -386,15 +386,23 @@ async function resolveVideo(request, env, ctx) {
 
 async function incrementDownloadCount(env, ctx) {
   if (!env.DOWNLOAD_COUNT) return;
-  // KV updates are eventually consistent; this is an approximate count of successful download requests.
-  ctx.waitUntil((async () => {
-    try {
-      const current = Number(await env.DOWNLOAD_COUNT.get("successful_download_requests")) || 0;
-      await env.DOWNLOAD_COUNT.put("successful_download_requests", String(current + 1));
-    } catch {
-      // Metrics must never interrupt a video download.
-    }
-  })());
+  // One immutable key per served request avoids lost increments from concurrent KV read-modify-write.
+  // This counts successful media responses, not verified completed client downloads.
+  ctx.waitUntil(env.DOWNLOAD_COUNT.put("download_event:" + crypto.randomUUID(), "1").catch(() => {}));
+}
+
+async function getDownloadRequestCount(env) {
+  if (!env.DOWNLOAD_COUNT) throw new Error("Download counter storage unavailable");
+  // Include the legacy aggregate from before switching to unique event keys.
+  const legacy = Math.max(0, Number(await env.DOWNLOAD_COUNT.get("successful_download_requests")) || 0);
+  let count = legacy;
+  let cursor;
+  do {
+    const page = await env.DOWNLOAD_COUNT.list({ prefix: "download_event:", limit: 1000, ...(cursor ? { cursor } : {}) });
+    count += page.keys.length;
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return count;
 }
 
 async function downloadVideo(request, env, ctx) {
@@ -479,7 +487,7 @@ export default {
     if (url.pathname === "/api/download-count") {
       if (request.method !== "GET") return json({ error: "Use GET." }, 405);
       try {
-        const count = Math.max(0, Number(await env.DOWNLOAD_COUNT.get("successful_download_requests")) || 0);
+        const count = await getDownloadRequestCount(env);
         return new Response(JSON.stringify({ count, label: "Download requests served since Dec 31, 2026" }), {
           headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" },
         });
