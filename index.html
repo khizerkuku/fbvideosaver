@@ -682,21 +682,24 @@
 
     pasteBtn.addEventListener('click', async () => {
       try {
+        if (!navigator.clipboard?.readText) throw new Error('Clipboard read not supported');
         const text = await navigator.clipboard.readText();
-        if (text) {
+        if (text && text.trim()) {
           input.value = text.trim();
           syncClearBtn();
-        } else {
-          result.textContent = localText('Clipboard is empty. Copy a Facebook video link first.', 'کلپ بورڈ خالی ہے۔ پہلے فیس بک ویڈیو کا لنک کاپی کریں۔');
-          result.className = 'result show';
+          resetMessages();
+          input.focus();
+          return;
         }
+        result.textContent = localText('Clipboard is empty. Copy a Facebook video link first.', 'کلپ بورڈ خالی ہے۔ پہلے فیس بک ویڈیو کا لنک کاپی کریں۔');
       } catch {
-        result.textContent = localText('Clipboard unavailable. Paste your link directly into the box.', 'کلپ بورڈ دستیاب نہیں۔ لنک براہ راست خانے میں پیسٹ کریں۔');
-        result.className = 'result show';
+        input.focus();
+        result.textContent = localText('Your browser blocked automatic paste. Tap and hold the link box, then choose Paste (or press Ctrl+V).', 'براؤزر نے خودکار پیسٹ روک دیا ہے۔ لنک کے خانے کو دبا کر Paste منتخب کریں۔');
       }
+      result.className = 'result show';
     });
 
-    function detectVideoType(url) {
+        function detectVideoType(url) {
       const path = url.pathname.toLowerCase();
       if (url.hostname.toLowerCase().replace(/^www\./, '') === 'fb.watch') return 'fb.watch short link';
       if (path.includes('/reel/')) return 'Facebook Reel link';
@@ -791,9 +794,12 @@
         const message = document.createElement('p');
         message.textContent = data.title || localText('Your video is ready.', 'آپ کی ویڈیو تیار ہے۔', 'ready');
         const choices = Array.isArray(data.qualities) && data.qualities.length
-          ? data.qualities.filter(item => item && typeof item.downloadUrl === 'string' && /^\\/api\\/download\\?/.test(item.downloadUrl))
+          ? data.qualities.filter(item => item && typeof item.downloadUrl === 'string' && item.downloadUrl.startsWith('/api/download?'))
           : [{ quality: data.quality, downloadUrl: data.downloadUrl }];
-        const qualityLabel = document.createElement('p');
+        if (!choices.length && typeof data.downloadUrl === 'string') {
+          choices.push({ quality: data.quality, downloadUrl: data.downloadUrl });
+        }
+                const qualityLabel = document.createElement('p');
         qualityLabel.className = 'quality-downloads-label';
         qualityLabel.textContent = localText('Choose available video quality:', 'دستیاب ویڈیو معیار منتخب کریں:');
         const downloadOptions = document.createElement('div');
