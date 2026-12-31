@@ -5,6 +5,8 @@ const MEDIA_HOSTS = ["fbcdn.net", "fbsbx.com"];
 const PAGE_LIMIT = 5 * 1024 * 1024;
 const SITE_URL = "https://fbvid.download/";
 const SHARE_CACHE_TTL = 6 * 60 * 60;
+// Cloudflare Analytics Engine all-time download_click total captured on 2026-12-31.
+const HISTORICAL_DOWNLOAD_CLICKS = 87;
 const SHARE_HOSTS = ["facebook.com", "www.facebook.com", "m.facebook.com"];
 const DOWNLOAD_EVENTS = new Set([
   "get_video", "success", "error_invalid_link", "error_unavailable",
@@ -395,7 +397,7 @@ async function getDownloadRequestCount(env) {
   if (!env.DOWNLOAD_COUNT) throw new Error("Download counter storage unavailable");
   // Include the legacy aggregate from before switching to unique event keys.
   const legacy = Math.max(0, Number(await env.DOWNLOAD_COUNT.get("successful_download_requests")) || 0);
-  let count = legacy;
+  let count = HISTORICAL_DOWNLOAD_CLICKS + legacy;
   let cursor;
   do {
     const page = await env.DOWNLOAD_COUNT.list({ prefix: "download_event:", limit: 1000, ...(cursor ? { cursor } : {}) });
@@ -488,7 +490,7 @@ export default {
       if (request.method !== "GET") return json({ error: "Use GET." }, 405);
       try {
         const count = await getDownloadRequestCount(env);
-        return new Response(JSON.stringify({ count, label: "Download requests served since Dec 31, 2026" }), {
+        return new Response(JSON.stringify({ count, label: "Historical download clicks plus requests served since Dec 31, 2026" }), {
           headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" },
         });
       } catch {
