@@ -142,6 +142,16 @@
     .sectionhead p{color:var(--muted);margin:0;font-size:15px}
     .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
     .card{padding:25px 24px;border:1px solid var(--line);border-radius:16px;background:#fff}
+    #supported-links .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .reels-feature-section{padding-top:12px}
+    .reels-feature{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:50px;align-items:start;padding:46px 48px;border:1px solid #dfc05e;outline:1px solid var(--line);outline-offset:-7px;border-radius:20px;background:var(--bg)}
+    .reels-feature-heading h2{max-width:360px;margin:22px 0 0;font-size:clamp(29px,3.3vw,42px);line-height:1.12}
+    .reels-feature-content p{margin:0 0 18px;color:var(--muted);font-size:16px;line-height:1.7}
+    .reels-feature-content strong{color:var(--deep)}
+    .reels-feature-content .reels-feature-note{padding-left:17px;border-left:3px solid #8dc5cd;font-size:14px}
+    .reels-feature-cta{display:inline-block;margin-top:6px;padding:15px 21px;border-radius:12px;background:var(--green);color:#fff;font-weight:750;text-align:center;text-decoration:none;line-height:1.5}
+    .reels-feature-cta:hover{background:var(--green-hover)}
+    @media(max-width:650px){#supported-links .steps{grid-template-columns:1fr}.reels-feature{grid-template-columns:1fr;gap:20px;padding:30px 22px}.reels-feature-heading h2{margin-top:12px}.reels-feature-content p{font-size:15px}.reels-feature-cta{display:block}}
     .num{display:grid;place-items:center;width:39px;height:39px;background:#e3f2f5;color:var(--green);border-radius:12px;font-weight:800}
     .card h3{font-size:17px;margin:18px 0 8px}
     .card p{font-size:14px;color:var(--muted);line-height:1.7;margin:0}
@@ -309,15 +319,26 @@
             <h3>Facebook feed and Watch videos</h3>
             <p>Open the video itself, then choose <b>Share → Copy link</b>. Links can look like <code>facebook.com/watch/?v=…</code> or include <code>/videos/</code>.</p>
           </article>
-          <article class="card" id="facebook-reels">
-            <h3>Facebook Reels Downloader</h3>
-            <p>Want to save a Facebook Reel? Open the individual Reel, tap <b>Share → Copy link</b>, then paste the link into the downloader above. Reel links may include <code>/reel/</code> or <code>/share/r/</code>.</p>
-            <p>Use the link to an individual Reel, not a profile or Reels feed. <a href="#downloader">Choose a quality and tap Get video</a>. If a downloadable MP4 is available, select <b>Download video</b> to save it.</p>
-          </article>
           <article class="card">
             <h3>Short links from the Facebook app</h3>
             <p>Paste a <code>fb.watch</code> link directly. If it fails, open the short link in your browser and copy the full video address from the address bar.</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section reels-feature-section" id="facebook-reels" aria-labelledby="reels-feature-title">
+      <div class="wrap">
+        <div class="reels-feature">
+          <div class="reels-feature-heading">
+            <span class="kicker">Public Facebook Reels</span>
+            <h2 id="reels-feature-title">Facebook Reels Downloader</h2>
+          </div>
+          <div class="reels-feature-content">
+            <p>Want to save a Facebook Reel? Open the individual Reel, tap <strong>Share</strong>, then <strong>Copy link</strong>. Paste the link into the downloader above, choose a quality, and tap <strong>Get video</strong>. If a downloadable MP4 is available, select <strong>Download video</strong> to save it.</p>
+            <p class="reels-feature-note">Copy the link to the individual Reel, rather than a profile or a page listing several Reels.</p>
+            <a class="reels-feature-cta" href="#downloader">Paste the individual Reel link into the downloader</a>
+          </div>
         </div>
       </div>
     </section>
