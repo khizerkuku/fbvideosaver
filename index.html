@@ -114,6 +114,8 @@
     .search-history ul{list-style:none;padding:0;margin:8px 0}
     .search-history li + li{margin-top:6px}
     .search-history li button{width:100%;text-align:left;overflow-wrap:anywhere}
+    .download-count{display:flex;justify-content:center;align-items:center;gap:9px;margin:20px auto 0;color:var(--muted);font-size:14px}
+    .download-count strong{color:var(--green);font-size:21px;font-variant-numeric:tabular-nums}
     .download-link{display:inline-block;padding:12px 18px;font-size:14px}
     .quality-downloads{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:14px 0 3px}
     .quality-downloads .btn{width:auto;min-width:125px;text-align:center}
@@ -279,6 +281,10 @@
         </details>
         <p class="hint" id="historyStatus" role="status" hidden></p>
         <p class="hint supported-hint" data-ur="عوامی فیس بک ویڈیوز، ریلز اور fb.watch لنکس کے لیے۔"><span class="support-check" aria-hidden="true">✓</span> Supports public <strong>Facebook Videos</strong> + <strong>Facebook Reels</strong> and <span class="support-link">fb.watch links</span>.</p>
+        <div class="download-count" id="downloadCount" aria-live="off" hidden>
+          <span aria-hidden="true">↓</span><strong id="downloadCountValue"></strong>
+          <span>Video download requests served since Dec 31, 2026</span>
+        </div>
         <div class="trust">
           <span><b class="check">✓</b> <strong>No sign-up required</strong></span>
           <span><b class="check">✓</b> <strong>iPhone Downloader</strong></span>
@@ -474,7 +480,20 @@
     import { parseFacebookLink } from '/facebook-link.mjs';
     import { downloaderLanguages } from '/downloader-languages.mjs';
 
-    const form = document.getElementById('downloader');
+    async function refreshDownloadCount() {
+      try {
+        const response = await fetch('/api/download-count', { credentials: 'omit' });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!Number.isSafeInteger(data.count) || data.count < 0) return;
+        document.getElementById('downloadCountValue').textContent = new Intl.NumberFormat('en').format(data.count);
+        document.getElementById('downloadCount').hidden = false;
+      } catch {
+        // Hide stats if the endpoint is unavailable.
+      }
+    }
+    void refreshDownloadCount();
+        const form = document.getElementById('downloader');
     const input = document.getElementById('videoUrl');
     const result = document.getElementById('result');
     const preview = document.getElementById('preview');
