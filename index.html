@@ -102,6 +102,10 @@
     .btn{border:0;border-radius:12px;background:var(--green);color:#fff;padding:16px 25px;font:700 15px inherit;cursor:pointer;white-space:nowrap;box-shadow:0 6px 15px #187f9b2b;transition:background .15s,transform .15s}
     .btn:hover{background:var(--green-hover);transform:translateY(-1px)}
     .hint{font-size:12px;color:var(--muted);margin-top:13px}
+    .supported-hint{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 6px;width:fit-content;max-width:100%;margin:16px auto 0;padding:9px 16px;border:1px solid var(--line);border-radius:999px;background:var(--lime);color:var(--deep);font-size:13px;font-weight:500;line-height:1.5;text-align:center}
+    .supported-hint strong{font-weight:800;color:var(--deep)}
+    .support-check{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;font-weight:800}
+    .support-link{font-weight:600}
     .result{display:none;max-width:760px;text-align:left;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--deep)}
     .result p{margin:0 0 12px}
     .result .open-video-link{display:inline-block;margin-top:8px;text-decoration:underline;text-underline-offset:3px}
@@ -258,7 +262,7 @@
           <button class="mini-btn" id="clearHistory" type="button" data-ur="تاریخ صاف کریں">Clear history</button>
         </details>
         <p class="hint" id="historyStatus" role="status" hidden></p>
-        <p class="hint" data-ur="عوامی فیس بک ویڈیوز، ریلز اور fb.watch لنکس کے لیے۔">Supports public Facebook videos, Reels, and fb.watch links.</p>
+        <p class="hint supported-hint" data-ur="عوامی فیس بک ویڈیوز، ریلز اور fb.watch لنکس کے لیے۔"><span class="support-check" aria-hidden="true">✓</span> Supports public <strong>Facebook Videos</strong> + <strong>Facebook Reels</strong> and <span class="support-link">fb.watch links</span>.</p>
         <div class="trust">
           <span><b class="check">✓</b> <strong>No sign-up required</strong></span>
           <span><b class="check">✓</b> <strong>iPhone Downloader</strong></span>
