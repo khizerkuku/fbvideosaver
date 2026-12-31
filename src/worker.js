@@ -363,7 +363,16 @@ async function resolveVideo(request, env, ctx) {
       const entry = new Response(result.canonical.href, { headers: { "cache-control": `public, max-age=${SHARE_CACHE_TTL}` } });
       ctx.waitUntil(caches.default.put(result.cacheKey, entry).catch(() => {}));
     }
-    const output = json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
+    const qualities = [];
+    for (const [key, media, label] of [["hd", hd, "HD"], ["sd", sd, "SD"]]) {
+      if (!media) continue;
+      const link = new URL("/api/download", request.url);
+      link.searchParams.set("media", media);
+      link.searchParams.set("quality", key);
+      qualities.push({ quality: label, downloadUrl: link.pathname + link.search });
+    }
+    if (!qualities.length) qualities.push({ quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search });
+    const output = json({ title, thumbnailUrl, quality: chosen[1], downloadUrl: downloadUrl.pathname + downloadUrl.search, qualities });
     if (result.cacheStatus) output.headers.set("x-share-cache", result.cacheStatus);
     return output;
   } catch (error) {
